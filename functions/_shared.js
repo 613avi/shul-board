@@ -257,6 +257,7 @@ export const DEFAULTS = {
       weekday: { shacharit: ['06:30'], mincha: [], arvit: ['20:00'] },
       shabbat: {
         kabbalat: [],
+        arvitLeil: [],
         minchaErevOffsets: [{ type: 'relative', base: 'candle', offset: -15, round: 0, days: [] }],
         shacharit: ['08:30'],
         mincha: [],

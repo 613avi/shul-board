@@ -54,6 +54,7 @@ window.SB_I18N = (() => {
     'display.prayer.mincha': 'Mincha',
     'display.prayer.arvit': 'Maariv',
     'display.prayer.kabbalat': 'Kabbalas Shabbos',
+    'display.prayer.arvitLeil': 'Maariv Leil Shabbos',
     'display.prayer.minchaErev': 'Mincha Erev Shabbos',
     'display.prayer.arvitMotzash': 'Maariv Motzei Shabbos',
 
