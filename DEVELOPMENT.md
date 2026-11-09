@@ -228,6 +228,13 @@ wrangler pages secret put PLATFORM_PASSWORD --project-name shul-board
 
 הפתרון בצג: `resolveTimeEntry()` ב-`display.js`. העורך: `timeEntryRow()` ב-`admin.js`.
 
+**ערבית ליל שבת** נשמרת ב-`room.shabbat.arvitLeil` (רשימת רשומות רגילה).
+
+**תפילות בשם חופשי** נשמרות ב-`room.custom`: `[{ id, name, entries: [רשומות] }]`.
+בניגוד לתפילות הקבועות, הן נבדקות **בכל יום** (גם בחול וגם בשבת), וה-`days` של כל רשומה
+קובע מתי היא מופיעה. השם הוא תוכן של הגבאי ולא מתורגם. על הלוח הן מוצגות אחרי
+התפילות הקבועות, בסדר שבו הוגדרו (`pushCustom()` ב-`display.js`).
+
 ### סגנון "פנינה"
 
 הסגנון היחיד שיושב כולו ב-`css/board.css` בלי נכסים חיצוניים: מסגרת זהב כפולה

@@ -39,11 +39,17 @@
     };
     room.shabbat = {
       kabbalat:            asArr(sh.kabbalat).map(keepEntry),
+      arvitLeil:           asArr(sh.arvitLeil).map(keepEntry),
       minchaErevOffsets:   asArr(sh.minchaErevOffsets ?? sh.minchaErevOffset).map(offsetEntry('candle')),
       shacharit:           asArr(sh.shacharit).map(keepEntry),
       mincha:              asArr(sh.mincha).map(keepEntry),
       arvitMotzashOffsets: asArr(sh.arvitMotzashOffsets ?? sh.arvitMotzashOffset).map(offsetEntry('havdalah')),
     };
+    // תפילות בשם חופשי שהגבאי הוסיף (שיעור, ותיקין, סליחות...). כל אחת עם רשימת
+    // רשומות זמן רגילות — קבוע/יחסי ובורר ימים — ונבדקת בכל יום בשבוע.
+    room.custom = (Array.isArray(room.custom) ? room.custom : [])
+      .filter(c => c && typeof c === 'object')
+      .map((c, i) => ({ id: String(c.id || `c${i + 1}`), name: String(c.name || ''), entries: asArr(c.entries).map(keepEntry) }));
     return room;
   }
 
@@ -1179,7 +1185,8 @@
     const rooms = state.data.rooms.rooms || [];
     const hasTimes = rooms.some(r =>
       ['shacharit', 'mincha', 'arvit'].some(k => (r.weekday?.[k] || []).length) ||
-      ['kabbalat', 'shacharit', 'mincha'].some(k => (r.shabbat?.[k] || []).length));
+      ['kabbalat', 'arvitLeil', 'shacharit', 'mincha'].some(k => (r.shabbat?.[k] || []).length) ||
+      (r.custom || []).some(c => (c.entries || []).length));
     let installed = false;
     try { installed = !!localStorage.getItem(LS_INSTALLED()); } catch {}
 
@@ -1387,6 +1394,7 @@
     qs('#wz-wk-mincha').value = fixedTimes(r.weekday.mincha);
     qs('#wz-wk-arvit').value = fixedTimes(r.weekday.arvit);
     qs('#wz-sh-kabbalat').value = fixedTimes(r.shabbat.kabbalat);
+    qs('#wz-sh-arvit-leil').value = fixedTimes(r.shabbat.arvitLeil);
     qs('#wz-sh-mincha-erev').value = offsetsOf(r.shabbat.minchaErevOffsets, 'candle');
     qs('#wz-sh-shacharit').value = fixedTimes(r.shabbat.shacharit);
     qs('#wz-sh-mincha').value = fixedTimes(r.shabbat.mincha);
@@ -1505,6 +1513,7 @@
         r.weekday.mincha    = replaceFixed(r.weekday.mincha,    parseTimes(qs('#wz-wk-mincha').value));
         r.weekday.arvit     = replaceFixed(r.weekday.arvit,     parseTimes(qs('#wz-wk-arvit').value));
         r.shabbat.kabbalat  = replaceFixed(r.shabbat.kabbalat,  parseTimes(qs('#wz-sh-kabbalat').value));
+        r.shabbat.arvitLeil = replaceFixed(r.shabbat.arvitLeil, parseTimes(qs('#wz-sh-arvit-leil').value));
         r.shabbat.shacharit = replaceFixed(r.shabbat.shacharit, parseTimes(qs('#wz-sh-shacharit').value));
         r.shabbat.mincha    = replaceFixed(r.shabbat.mincha,    parseTimes(qs('#wz-sh-mincha').value));
         r.shabbat.minchaErevOffsets   = replaceOffsets(r.shabbat.minchaErevOffsets,   'candle',   parseNums(qs('#wz-sh-mincha-erev').value));
@@ -2152,7 +2161,7 @@
     // Multi-minyan builder
     const buildList = (title, arr, opts = {}) => {
       const wrap = el('div', { class: 'minyan-list' });
-      wrap.appendChild(el('label', {}, title));
+      if (title) wrap.appendChild(el('label', {}, title));
       const rows = el('div', { class: 'minyan-rows' });
       const draw = () => {
         rows.innerHTML = '';
@@ -2178,21 +2187,54 @@
 
     body.appendChild(el('h3', {}, 'שבת'));
     body.appendChild(el('div', { class: 'row-3' },
-      buildList('קבלת שבת', room.shabbat.kabbalat, { hint: 'שעה קבועה (אופציונלי)' }),
       buildList('מנחה ערב שבת', room.shabbat.minchaErevOffsets, {
         defaultEntry: { type: 'relative', base: 'candle', offset: -15, round: 0, show: 'time' },
         hint: 'בדרך כלל דקות לפני הדלקת נרות; אפשר גם שעה קבועה או כל זמן אחר ביום',
       }),
-      buildList('שחרית שבת', room.shabbat.shacharit),
+      buildList('קבלת שבת', room.shabbat.kabbalat, { hint: 'שעה קבועה (אופציונלי)' }),
+      buildList('ערבית ליל שבת', room.shabbat.arvitLeil, {
+        hint: 'שעה קבועה, או יחסית להדלקת נרות / לשקיעה',
+      }),
     ));
     body.appendChild(el('div', { class: 'row-3' },
+      buildList('שחרית שבת', room.shabbat.shacharit),
       buildList('מנחה שבת',  room.shabbat.mincha),
       buildList('ערבית מוצ״ש', room.shabbat.arvitMotzashOffsets, {
         defaultEntry: { type: 'relative', base: 'havdalah', offset: 30, round: 0, show: 'time' },
         hint: 'בדרך כלל דקות אחרי צאת השבת',
       }),
-      el('div'),
     ));
+
+    // תפילות נוספות בשם חופשי — שם משלהן וכללים משלהן (שעה קבועה או יחסית, ובחירת ימים)
+    body.appendChild(el('h3', {}, 'תפילות נוספות'));
+    body.appendChild(el('div', { class: 'small' },
+      'תפילה או מניין שאינם ברשימה — למשל "שחרית ותיקין", "סליחות" או "מעריב מאוחר". השם יופיע על הלוח כמו שכתבתם אותו. כל מניין נבדק בכל יום, לפי הימים שסימנתם בו.'));
+    const customBox = el('div', { class: 'custom-prayers' });
+    const drawCustom = () => {
+      customBox.innerHTML = '';
+      room.custom.forEach((cp) => {
+        const name = el('input', { type: 'text', placeholder: 'שם התפילה, למשל: שחרית ותיקין' });
+        name.value = cp.name || '';
+        name.addEventListener('input', () => { cp.name = name.value; markDirty(); });
+        const del = el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: () => {
+          if ((cp.entries.length || cp.name) && !confirm(`למחוק את "${cp.name || 'התפילה'}"?`)) return;
+          room.custom = room.custom.filter(x => x !== cp);
+          markDirty(); drawCustom();
+        }}, 'מחיקה');
+        const item = el('div', { class: 'custom-prayer' },
+          el('div', { class: 'custom-prayer-head' }, name, del),
+          buildList('', cp.entries));
+        customBox.appendChild(item);
+      });
+      customBox.appendChild(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+        room.custom.push({ id: 'c' + Date.now().toString(36), name: '', entries: [{ type: 'fixed', time: '', days: [] }] });
+        markDirty(); drawCustom();
+        const inputs = customBox.querySelectorAll('.custom-prayer-head input');
+        inputs[inputs.length - 1]?.focus();
+      }}, '+ תפילה בשם אחר'));
+    };
+    drawCustom();
+    body.appendChild(customBox);
 
     card.appendChild(head);
     card.appendChild(body);
