@@ -17,7 +17,7 @@
 import { DEFAULTS, SECTIONS, GRID } from './_shared.js';
 
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '4.2.0';
+export const APP_VERSION = '4.3.0';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -119,11 +119,18 @@ function normalizeRoom(room, i) {
     },
     shabbat: {
       kabbalat: timeList(sh.kabbalat),
+      arvitLeil: timeList(sh.arvitLeil),
       minchaErevOffsets: offsetList(sh.minchaErevOffsets ?? sh.minchaErevOffset, 'candle'),
       shacharit: timeList(sh.shacharit),
       mincha: timeList(sh.mincha),
       arvitMotzashOffsets: offsetList(sh.arvitMotzashOffsets ?? sh.arvitMotzashOffset, 'havdalah'),
     },
+    // תפילות בשם חופשי: { id, name, entries: [רשומות זמן] }
+    custom: (Array.isArray(room.custom) ? room.custom : []).filter(isObj).map((c, j) => ({
+      id: String(c.id || `c${j + 1}`),
+      name: String(c.name || '').slice(0, 80),
+      entries: timeList(c.entries),
+    })),
   };
 }
 

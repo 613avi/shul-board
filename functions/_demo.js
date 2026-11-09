@@ -218,6 +218,7 @@ const DEMO_DATA = {
         },
         "shabbat": {
           "kabbalat": [],
+          "arvitLeil": [],
           "minchaErevOffsets": [
             {
               "type": "relative",
@@ -258,6 +259,7 @@ const DEMO_DATA = {
         },
         "shabbat": {
           "kabbalat": [],
+          "arvitLeil": [],
           "minchaErevOffsets": [],
           "shacharit": [
             "08:15"

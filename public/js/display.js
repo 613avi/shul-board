@@ -210,11 +210,17 @@
     };
     room.shabbat = {
       kabbalat:            asArr(sh.kabbalat).map(keepEntry),
+      arvitLeil:           asArr(sh.arvitLeil).map(keepEntry),
       minchaErevOffsets:   asArr(sh.minchaErevOffsets ?? sh.minchaErevOffset).map(offsetEntry('candle')),
       shacharit:           asArr(sh.shacharit).map(keepEntry),
       mincha:              asArr(sh.mincha).map(keepEntry),
       arvitMotzashOffsets: asArr(sh.arvitMotzashOffsets ?? sh.arvitMotzashOffset).map(offsetEntry('havdalah')),
     };
+    // תפילות בשם חופשי שהגבאי הוסיף (שיעור, ותיקין, סליחות...). כל אחת עם רשימת
+    // רשומות זמן רגילות — קבוע/יחסי ובורר ימים — ונבדקת בכל יום בשבוע.
+    room.custom = (Array.isArray(room.custom) ? room.custom : [])
+      .filter(c => c && typeof c === 'object')
+      .map((c, i) => ({ id: String(c.id || `c${i + 1}`), name: String(c.name || ''), entries: asArr(c.entries).map(keepEntry) }));
     return room;
   }
 
@@ -990,11 +996,20 @@
     return entry.time ? { time: String(entry.time).trim() } : null;
   }
 
-  function pushEntries(rows, list, group, dow, ctx) {
+  function pushEntries(rows, list, group, dow, ctx, extra) {
     for (const entry of (list || [])) {
       const r = resolveTimeEntry(entry, dow, ctx);
-      if (r) rows.push({ group, time: r.time, relative: r.relative, label: r.label });
+      if (r) rows.push({ group, time: r.time, relative: r.relative, label: r.label, ...extra });
     }
+  }
+
+  // תפילות בשם חופשי — נבדקות בכל יום לפי הימים שבכל רשומה. השם הוא תוכן של
+  // הגבאי ולכן לא מתורגם, ומוצג אחרי התפילות הקבועות בסדר שבו הוגדרו.
+  function pushCustom(rows, room, dow, ctx) {
+    (room.custom || []).forEach((cp, i) => {
+      const name = String(cp.name || '').trim();
+      if (name) pushEntries(rows, cp.entries, name, dow, ctx, { order: 100 + i });
+    });
   }
 
   function buildWeekdayRows(room) {
@@ -1003,6 +1018,7 @@
     pushEntries(rows, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow);
     pushEntries(rows, room.weekday.mincha,    T('display.prayer.mincha',    'מנחה'),   dow);
     pushEntries(rows, room.weekday.arvit,     T('display.prayer.arvit',     'ערבית'),  dow);
+    pushCustom(rows, room, dow);
     return rows;
   }
 
@@ -1010,10 +1026,12 @@
     const rows = [];
     const dow = now().getDay();
     pushEntries(rows, room.shabbat.kabbalat,            T('display.prayer.kabbalat',       'קבלת שבת'),     dow, ctx);
+    pushEntries(rows, room.shabbat.arvitLeil,           T('display.prayer.arvitLeil',      'ערבית ליל שבת'), dow, ctx);
     pushEntries(rows, room.shabbat.minchaErevOffsets,   T('display.prayer.minchaErev',     'מנחה ערב שבת'), dow, ctx);
     pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    dow, ctx);
     pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     dow, ctx);
     pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  dow, ctx);
+    pushCustom(rows, room, dow, ctx);
     return rows;
   }
 
@@ -1058,14 +1076,15 @@
   }
 
   // סדר הקבוצות בלוח התפילות — לפי סדר היום: ערב שבת קודם לשבת עצמה
+  // לפי המפתח, כדי שהסדר יישמר גם כשהשמות מתורגמים
   const PRAYER_ORDER = [
-    'מנחה ערב שבת', 'קבלת שבת',
-    'שחרית', 'שחרית שבת',
-    'מנחה', 'מנחה שבת',
-    'ערבית', 'ערבית מוצ״ש',
-  ];
+    ['minchaErev', 'מנחה ערב שבת'], ['kabbalat', 'קבלת שבת'], ['arvitLeil', 'ערבית ליל שבת'],
+    ['shacharit', 'שחרית'], ['shacharitShab', 'שחרית שבת'],
+    ['mincha', 'מנחה'], ['minchaShab', 'מנחה שבת'],
+    ['arvit', 'ערבית'], ['arvitMotzash', 'ערבית מוצ״ש'],
+  ].map(([k, he]) => () => T(`display.prayer.${k}`, he));
   const prayerOrderIdx = (name) => {
-    const i = PRAYER_ORDER.indexOf(name);
+    const i = PRAYER_ORDER.findIndex(f => f() === name);
     return i < 0 ? 99 : i;
   };
 
@@ -1132,7 +1151,11 @@
       container.appendChild(shared);
     }
 
-    const groups = [...byGroup.entries()].sort((a, b) => prayerOrderIdx(a[0]) - prayerOrderIdx(b[0]));
+    const groupIdx = ([name, list]) => {
+      const i = prayerOrderIdx(name);
+      return i < 99 ? i : Math.min(99, ...list.map(m => m.order ?? 99));
+    };
+    const groups = [...byGroup.entries()].sort((a, b) => groupIdx(a) - groupIdx(b));
     const showRoomCol = state.rooms.length > 1;
     const next = flag('nextHighlight') ? nextMinyan() : null;
     const hidePast = flag('hidePast');
@@ -1550,6 +1573,7 @@
         const addFixed = (label, d) => rows.push({ label, shown: showT(fmtTime(d)), at: d });
         add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), room?.shabbat.minchaErevOffsets, 5);
         addFixed(T('display.shabbat.candles', 'הדלקת נרות'), ctx.candle);
+        add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), room?.shabbat.arvitLeil, 5);
         add(T('display.prayer.shacharit', 'שחרית'), room?.shabbat.shacharit, 6);
         add(T('display.prayer.mincha', 'מנחה'), room?.shabbat.mincha, 6);
         addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);

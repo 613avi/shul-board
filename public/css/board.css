@@ -579,6 +579,19 @@ table.data-table .col-actions { width: 80px; text-align: center; }
     font: inherit;
 }
 
+/* תפילות נוספות בשם חופשי */
+.custom-prayers { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.4rem; align-items: flex-start; }
+.custom-prayer {
+    align-self: stretch;
+    display: flex; flex-direction: column; gap: 0.35rem;
+    padding: 0.6rem; border: 1px solid #d0d4dd; border-radius: 6px;
+}
+.custom-prayer-head { display: flex; gap: 0.4rem; align-items: center; }
+.custom-prayer-head input {
+    flex: 1 1 auto; min-width: 0;
+    padding: 0.4rem 0.55rem; border: 1px solid #d0d4dd; border-radius: 4px; font: inherit; font-weight: 600;
+}
+
 .sp-times {
     display: flex;
     flex-direction: column;
