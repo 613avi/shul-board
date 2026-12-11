@@ -1008,7 +1008,7 @@
   function pushCustom(rows, room, dow, ctx) {
     (room.custom || []).forEach((cp, i) => {
       const name = String(cp.name || '').trim();
-      if (name) pushEntries(rows, cp.entries, name, dow, ctx, { order: 100 + i });
+      if (name) pushEntries(rows, cp.entries, name, dow, ctx, { order: 100 + i, day: dow });
     });
   }
 
@@ -1025,12 +1025,15 @@
   function buildShabbatRows(room, ctx) {
     const rows = [];
     const dow = now().getDay();
-    pushEntries(rows, room.shabbat.kabbalat,            T('display.prayer.kabbalat',       'קבלת שבת'),     dow, ctx);
-    pushEntries(rows, room.shabbat.arvitLeil,           T('display.prayer.arvitLeil',      'ערבית ליל שבת'), dow, ctx);
-    pushEntries(rows, room.shabbat.minchaErevOffsets,   T('display.prayer.minchaErev',     'מנחה ערב שבת'), dow, ctx);
-    pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    dow, ctx);
-    pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     dow, ctx);
-    pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  dow, ctx);
+    // day: היום שבו התפילה מתקיימת (5 שישי, 6 שבת). בשישי הלוח מציג גם את תפילות
+    // השבת, אבל "התפילה הבאה" והעמעום של מה שעבר נוגעים רק לתפילות של היום.
+    const FRI = { day: 5 }, SAT = { day: 6 };
+    pushEntries(rows, room.shabbat.kabbalat,            T('display.prayer.kabbalat',       'קבלת שבת'),     dow, ctx, FRI);
+    pushEntries(rows, room.shabbat.arvitLeil,           T('display.prayer.arvitLeil',      'ערבית ליל שבת'), dow, ctx, FRI);
+    pushEntries(rows, room.shabbat.minchaErevOffsets,   T('display.prayer.minchaErev',     'מנחה ערב שבת'), dow, ctx, FRI);
+    pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    dow, ctx, SAT);
+    pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     dow, ctx, SAT);
+    pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  dow, ctx, SAT);
     pushCustom(rows, room, dow, ctx);
     return rows;
   }
@@ -1162,14 +1165,14 @@
     const nowMin = now.getHours() * 60 + now.getMinutes();
     for (const [group, minyans] of groups) {
       minyans.sort((a, b) => parseTime(a.time) - parseTime(b.time));
-      const visible = hidePast ? minyans.filter(m => !(parseTime(m.time) < nowMin)) : minyans;
+      const visible = hidePast ? minyans.filter(m => !(parseTime(m.time) < nowMin && (m.day == null || m.day === dow))) : minyans;
       if (!visible.length) continue;
       const block = document.createElement('div');
       block.className = 'prayer-block';
       const rowsHtml = visible.map(m => {
         const mins = parseTime(m.time);
         const isNext = next && next.group === group && next.time === m.time && next.roomName === m.roomName;
-        const isPast = flag('nextHighlight') && !isNaN(mins) && mins < nowMin;
+        const isPast = flag('nextHighlight') && !isNaN(mins) && mins < nowMin && (m.day == null || m.day === dow);
         const badge = isNext ? `<span class="next-in">${untilText(next.minutes)}</span>` : '';
         const shown = m.label ? `<span class="ptime-text">${m.label}</span>` : (showT(m.time) || '—');
         return `<tr class="${isNext ? 'next-minyan' : isPast ? 'past-minyan' : ''}"><td class="ptime">${shown}${badge}</td>${showRoomCol ? `<td class="proom">${m.roomName}</td>` : ''}</tr>`;
@@ -1192,7 +1195,14 @@
     const ctx = shabbat ? computeShabbatContext() : null;
     const out = [];
     for (const room of state.rooms) {
-      const raw = shabbat ? buildShabbatRows(room, ctx) : buildWeekdayRows(room);
+      // בשישי ובשבת רק התפילות של היום עצמו (לא שחרית שבת בשישי, ולא קבלת שבת בשבת).
+      // שחרית של יום שישי היא שחרית של חול, ולכן היא נכנסת כאן אף שבלוח מוצגות תפילות שבת.
+      let raw = shabbat ? buildShabbatRows(room, ctx).filter(r => r.day == null || r.day === dow) : buildWeekdayRows(room);
+      if (dow === 5) {
+        const fridayShacharit = [];
+        pushEntries(fridayShacharit, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow);
+        raw = fridayShacharit.concat(raw);
+      }
       applySpecialEventsToRoom(raw, room);
       for (const r of raw) if (!isNaN(parseTime(r.time))) out.push({ ...r, roomName: room.name });
     }
