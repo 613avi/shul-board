@@ -2091,7 +2091,7 @@
     clearInterval(_schedTimer); _schedTimer = null;
     if ((state.screens?.screens || []).some(hasSchedule)) {
       _schedTimer = setInterval(() => {
-        if (activeKey() !== _activeKey) { _screenIndex = 0; applyScreens(); }
+        if (activeKey() !== _activeKey) { _screenIndex = 0; applyScreens(); renderCards(); }
       }, 60000);
     }
 
@@ -2102,6 +2102,7 @@
         if (!c) return;
         _screenIndex = (_screenIndex + 1) % c.screens.length;
         paintScreen(c, _screenIndex);
+        renderCards();
         scheduleNext(c);
       };
       const scheduleNext = (c) => {
@@ -2118,8 +2119,12 @@
     if (!screen) return;
     applyDensity(screen.id || String(index));
 
-    // הכל מוסתר, ומה שנמצא במסך הנוכחי יוחזר לתצוגה
-    for (const { el } of _homes.values()) el.hidden = true;
+    // הכל חוזר למקומו ומוסתר, ומה שנמצא במסך הנוכחי יועבר אליו. בלי ההחזרה, ניקוי הבמה
+    // היה מוציא מהדף כרטיסים של המסך הקודם, והשעון והרענון של כל דקה נפלו עליהם
+    for (const { el, parent, next } of _homes.values()) {
+      parent.insertBefore(el, next);
+      el.hidden = true;
+    }
     _blockTitles.clear();
     for (const b of screen.blocks) {
       const t = typeof b.title === 'string' ? b.title.trim() : '';
@@ -2266,6 +2271,11 @@
     applyPreviewOverrides();
     safe('design', applyDesign);
     safe('screens', applyScreens);
+    renderCards();
+  }
+
+  // הכרטיסים הקבועים. גם בהחלפת מסך: paintScreen מאפס להם את ה-style, כולל display
+  function renderCards() {
     safe('header', renderHeader);
     safe('zmanim', renderZmanim);
     safe('tefillot', renderTefillot);
