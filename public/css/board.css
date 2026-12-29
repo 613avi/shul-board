@@ -1290,6 +1290,10 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
 #display-root[data-font-times] :is(.ptime, .zmanim-card td:last-child, .sh-table td:last-child, .sh-row b, .shabbat-shared b, .sr-time, .cd-time, .cd-at) { font-family: var(--font-times) !important; }
 #display-root[data-font-clock] :is(.clock, .clock *, .blk-clock:not(.face-seven) .big-time, .blk-clock .bt-date, .blk-clock svg .num) { font-family: var(--font-clock) !important; }
 #display-root[data-font-text] :is(.tx-body, .dd-type, .dd-text, .dd-by, .mentions-bar, .mention, .announcements-container, #announcements-ticker, #memorial-list, #memorial-list *, .sr-title, .sr-meta, .td-item, .ln-name, .ln-val, .om-text, .display-footer) { font-family: var(--font-text) !important; }
+/* קוביות עם גופן משלהן. המזהה הכפול — כדי לגבור על כללי "טקסט" ו"שעות" שלמעלה. */
+#display-root#display-root[data-font-dedications] .blk-dedications :is(.dd-type, .dd-text, .dd-by) { font-family: var(--font-dedications) !important; }
+#display-root#display-root[data-font-shiurim] .blk-shiurim :is(.sr-day, .sr-row, .sr-row *) { font-family: var(--font-shiurim) !important; }
+#display-root#display-root[data-font-learning] .blk-learning :is(.ln-row, .ln-row *) { font-family: var(--font-learning) !important; }
 
 /* ===== פריסה: עמודה אחת ===== */
 #display-root[data-layout="stacked"] .display-main {

@@ -940,7 +940,7 @@
       const id = `d-font-${part.id}`;
       const select = el('select', {
         id, onchange: (e) => tune(x => { x.fonts = { ...x.fonts, [part.id]: e.target.value }; }),
-      }, el('option', { value: '' }, 'כמו הגופן הכללי'));
+      }, el('option', { value: '' }, part.parent ? 'כמו טקסט והודעות' : 'כמו הגופן הכללי'));
       for (const f of P.FONTS) {
         if (f.id === 'classic') continue;   // צירוף של שני גופנים, לא גופן אחד
         const o = el('option', { value: f.id }, f.name);
@@ -949,7 +949,7 @@
       }
       select.value = fonts[part.id] || '';
       const sample = el('span', { class: 'font-sample' }, part.sample);
-      const chosen = P.byId(P.FONTS, fonts[part.id]) || P.byId(P.FONTS, design().font);
+      const chosen = P.byId(P.FONTS, fonts[part.id] || fonts[part.parent] || design().font);
       if (chosen) sample.style.fontFamily = chosen.sample;
       box.appendChild(el('div', { class: 'font-part' }, el('label', { for: id }, part.name), select, sample));
     }

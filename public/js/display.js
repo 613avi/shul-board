@@ -1618,9 +1618,12 @@
         add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), 'arvitLeil', 5);
         add(T('display.prayer.shacharit', 'שחרית'), 'shacharit', 6);
         add(T('display.prayer.mincha', 'מנחה'), 'mincha', 6);
+        // מוצ״ש לפי השעה: צאת השבת, הערביות ור״ת — ר״ת לא מופיע לפני ערבית שקודמת לו
+        const motzash = rows.length;
         addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);
         if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
         add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
+        rows.push(...rows.splice(motzash).sort((a, b) => (a.at || 0) - (b.at || 0)));
 
         // התפילה הבאה — רק בשישי ובשבת, כשהזמנים הם של היום עצמו
         const now = new Date(Date.now() + tzShift());

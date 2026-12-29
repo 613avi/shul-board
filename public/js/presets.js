@@ -98,6 +98,10 @@ window.SB_PRESETS = (() => {
     { id: 'times',  name: 'שעות התפילה והזמנים', sample: '06:30 · 19:45' },
     { id: 'clock',  name: 'שעון',        sample: '12:34' },
     { id: 'text',   name: 'טקסט והודעות', sample: 'לעילוי נשמת' },
+    // parent — כשלא נבחר גופן, החלק נראה כמו החלק הזה (ואם גם הוא ריק — הגופן הכללי)
+    { id: 'dedications', name: 'הקדשות וברכות', sample: 'לרפואת כל חולי ישראל', parent: 'text' },
+    { id: 'shiurim',     name: 'שיעורים',       sample: '20:30 · שיעור בגמרא', parent: 'text' },
+    { id: 'learning',    name: 'לימוד יומי',    sample: 'הדף היומי · ברכות ב׳', parent: 'text' },
   ];
 
   // ---------- מראות מוכנים ----------
