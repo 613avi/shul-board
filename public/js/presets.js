@@ -442,6 +442,7 @@ window.SB_PRESETS = (() => {
     ['alotHaShachar',    'עלות השחר'],
     ['misheyakir',       'משיכיר'],
     ['sunrise',          'הנץ החמה'],
+    ['sunriseVisible',   'הנץ הנראה'],
     ['sofZmanShmaMGA',   'סוף זמן ק״ש (מג״א)'],
     ['sofZmanShma',      'סוף זמן ק״ש (גר״א)'],
     ['sofZmanTfillaMGA', 'סוף זמן תפילה (מג״א)'],
@@ -482,6 +483,8 @@ window.SB_PRESETS = (() => {
     alotHaShachar:    (z, d) => d.itim ? byDeg(z, ALOT72, true) : z.alotHaShachar(),
     misheyakir:       z => z.misheyakir(),
     sunrise:          z => z.sunrise(),
+    // מעל ההרים, מהמדידה ששמורה במיקום (horizon.js); בלי מדידה אין שעה
+    sunriseVisible:   (z, d) => d.visibleSunrise(),
     sofZmanShmaMGA:   (z, d) => d.itim ? mgaHours(z, d.il ? ALOT90 : ALOT72, 3) : z.sofZmanShmaMGA(),
     sofZmanShma:      z => z.sofZmanShma(),
     sofZmanTfillaMGA: (z, d) => d.itim ? mgaHours(z, d.il ? ALOT90 : ALOT72, 4) : z.sofZmanTfillaMGA(),
@@ -498,11 +501,16 @@ window.SB_PRESETS = (() => {
     chatzotNight:     z => z.chatzotNight(),
   };
   // היום בשיטה שנבחרה. make(elevation, useElevation) בונה Zmanim לתאריך.
-  function zmanimDay(loc, il, elevation, make) {
+  // shift — כמה הזמנים ש-make מחזיר מוזזים מהזמן האמיתי (tzShift בצג)
+  function zmanimDay(loc, il, elevation, make, shift = 0) {
     const z = make(0, false);
     const itim = (loc && loc.zmanimMethod) !== 'classic';
     const high = itim && il && elevation > 0 ? make(elevation, true) : null;
-    return { z, itim, il, sunset: () => (high || z).sunset() };
+    const visibleSunrise = () => {
+      const t = window.SB_HORIZON?.sunrise(loc, new Date(z.chatzot().getTime() - shift));
+      return new Date(t ? t.getTime() + shift : NaN);
+    };
+    return { z, itim, il, sunset: () => (high || z).sunset(), visibleSunrise };
   }
   const ZMAN_CALC = { ALOT72, ALOT90, FAST_END_IL, byDeg, mgaHours, FNS: ZMAN_FNS, day: zmanimDay };
 

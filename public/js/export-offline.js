@@ -91,7 +91,7 @@ window.SB_OFFLINE = (() => {
     if (!slug) throw new Error('חסר מזהה בית כנסת');
 
     onStep('קורא את הצג');
-    const [html, cssBoard, cssTraditional, cssGilded, cssScreens, jsI18n, jsPresets, jsDisplay] = await Promise.all([
+    const [html, cssBoard, cssTraditional, cssGilded, cssScreens, jsI18n, jsPresets, jsHorizon, jsDisplay] = await Promise.all([
       text('/display.html'),
       text('/css/board.css'),
       text('/css/traditional.css'),
@@ -99,6 +99,7 @@ window.SB_OFFLINE = (() => {
       text('/css/screens.css'),
       text('/js/i18n.js'),
       text('/js/presets.js'),
+      text('/js/horizon.js'),
       text('/js/display.js'),
     ]);
 
@@ -189,6 +190,8 @@ window.SB_OFFLINE = (() => {
         put(`<script>\n${forScript(jsI18n)}\n</script>\n`))
       .replace(/[ \t]*<script src="\/js\/presets\.js"><\/script>\s*/,
         put(`<script>\n${forScript(jsPresets)}\n</script>\n`))
+      .replace(/[ \t]*<script src="\/js\/horizon\.js"><\/script>\s*/,
+        put(`<script>\n${forScript(jsHorizon)}\n</script>\n`))
       .replace(/[ \t]*<script src="\/js\/display\.js"><\/script>\s*/,
         put(`<script>\n${forScript(jsDisplay)}\n</script>\n`))
       .replace('<title>', put(`<title>${escapeHtml(payload.name)} — `));

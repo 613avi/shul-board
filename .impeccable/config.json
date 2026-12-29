@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "public/display.html"
+        ],
+        "createdAt": "2026-12-29T22:14:55.854Z",
+        "reason": "Agent: false positive, 6px solid corner dots of the pearl style; the real halos were removed"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "public/display.html"
+        ],
+        "createdAt": "2026-12-29T22:14:55.949Z",
+        "reason": "Agent: unattended wall board, nobody can scroll; the ticker now runs only when the text does not fit"
+      }
+    ]
+  }
+}

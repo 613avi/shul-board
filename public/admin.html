@@ -506,9 +506,18 @@
                 <h2>זמני היום (הלכתיים)</h2>
                 <p class="small">
                     סמנו אילו זמנים להציג על הלוח. שדה הדריסה מאפשר להזין שעה קבועה שתחליף את החישוב האוטומטי בכל יום —
-                    למשל "הנץ הנראה" לפי ההר שרואים מבית הכנסת. השאירו ריק לחישוב לפי המיקום.
+                    למשל שעה שנקבעה בלוח מקומי. השאירו ריק לחישוב לפי המיקום.
                 </p>
                 <div class="zmanim-grid" id="zmanim-grid"></div>
+                <div id="zm-visible" hidden style="margin-top:14px;">
+                    <div class="inline-controls">
+                        <label for="zm-near">הנץ הנראה: ניכוי הרים קרובים עד (ק״מ)</label>
+                        <input type="number" id="zm-near" min="1" max="100" style="width:7rem;" dir="ltr">
+                        <span class="desc" style="margin:0;">ריק = כמנהג המקום בלוח עתים לבינה.</span>
+                    </div>
+                    <p class="small" id="zm-visible-status" role="status" style="margin:8px 0 0;"></p>
+                    <p class="small" style="margin:4px 0 0;">השעה שבה השמש נראית מעל ההרים במזרח. שאר זמני היום ממשיכים להיות מחושבים מהנץ הרגיל. בניינים ועצים לא נחשבים. מפת הגבהים: GEDTM30, OpenGeoHub, CC-BY.</p>
+                </div>
             </div>
 
             <details class="panel">
@@ -519,7 +528,7 @@
                 <p class="small">
                     <strong>פורמט:</strong> שורה ראשונה = כותרות. עמודה ראשונה <code class="inline">date</code> (YYYY-MM-DD),
                     ואחריה עמודות לפי המפתחות:
-                    <code class="inline">alotHaShachar, misheyakir, sunrise, sofZmanShmaMGA, sofZmanShma,
+                    <code class="inline">alotHaShachar, misheyakir, sunrise, sunriseVisible, sofZmanShmaMGA, sofZmanShma,
                     sofZmanTfillaMGA, sofZmanTfilla, chatzot, minchaGedola, minchaKetana, plagHaMincha, sunset, tzeit</code>.
                     ערך בכל תא: <code class="inline">HH:MM</code> או ריק.
                 </p>
@@ -1086,6 +1095,7 @@
 <script src="/js/i18n.js"></script>
 <script src="/js/i18n-admin.js"></script>
 <script src="/js/presets.js"></script>
+<script src="/js/horizon.js"></script>
 <script src="/js/export-offline.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/admin.js"></script>

@@ -118,7 +118,7 @@
   // השקיעה שמוצגת, שבעתים לבינה בארץ היא לפי הגובה
   const dayZmanim = (date) => P.ZMAN_CALC.day(state.config?.location, inIsrael(),
     itimMethod() && inIsrael() ? elevation() : 0,
-    (elev, useElev) => zmanimFor(makeGeo(elev), date, useElev));
+    (elev, useElev) => zmanimFor(makeGeo(elev), date, useElev), tzShift());
   const roundMinute = (d) => new Date(Math.round(d.getTime() / 60000) * 60000);
 
   const HEB_DOW = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
@@ -723,6 +723,7 @@
     { key: 'alotHaShachar',    label: 'עלות השחר' },
     { key: 'misheyakir',       label: 'משיכיר' },
     { key: 'sunrise',          label: 'הנץ החמה' },
+    { key: 'sunriseVisible',   label: 'הנץ הנראה' },
     { key: 'sofZmanShmaMGA',   label: 'סוף זמן ק״ש (מג״א)' },
     { key: 'sofZmanShma',      label: 'סוף זמן ק״ש (גר״א)' },
     { key: 'sofZmanTfillaMGA', label: 'סוף זמן תפילה (מג״א)' },
@@ -1325,6 +1326,11 @@
     const ticker = qs('#announcements-ticker');
     const cw = container && container.clientWidth;
     if (!cw) return;
+    // הודעה שנכנסת כולה לא רצה. המדידה על הטקסט עצמו, בלי הריפוד של הריצה
+    const range = document.createRange(); range.selectNodeContents(ticker);
+    const fits = range.getBoundingClientRect().width <= cw * 0.96;
+    container.classList.toggle('fits', fits);
+    if (fits) return;
     const speed = cw / 20;
     const dur = `${(ticker.scrollWidth / speed).toFixed(1)}s`;
     if (ticker.style.animationDuration !== dur) {
@@ -1415,12 +1421,16 @@
     applyDensity();
 
     // לוגו בכותרת (במצב מסכים קוביית לוגו נפרדת מסתירה אותו דרך body.logo-block)
-    const logoEl = qs('#header-logo');
-    if (logoEl) {
-      const url = (d.logo && d.logo.url || '').trim();
-      const wanted = !!url && !!(state.config.display && state.config.display.headerLogo);
-      if (wanted && logoEl.getAttribute('src') !== url) logoEl.src = url;
-      logoEl.hidden = !wanted;
+    // התמונה נוצרת רק כשיש לוגו להציג
+    const logoUrl = (d.logo && d.logo.url || '').trim();
+    let logoEl = qs('#header-logo');
+    if (!logoUrl || !state.config.display?.headerLogo) logoEl?.remove();
+    else {
+      if (!logoEl) {
+        logoEl = Object.assign(document.createElement('img'), { id: 'header-logo', className: 'header-logo', alt: '' });
+        qs('.brand')?.prepend(logoEl);
+      }
+      if (logoEl.getAttribute('src') !== logoUrl) logoEl.src = logoUrl;
     }
 
     // צבע הדגשה מותאם: inline על ה-html גובר על הערכה, ריק = צבע הערכה
@@ -2371,7 +2381,7 @@
   });
 
   // גודל השעון נקבע לפי רוחב הטקסט, וגופן שנטען אחרי הציור רחב או צר מהגופן הזמני
-  document.fonts?.addEventListener?.('loadingdone', () => rerenderBlocks(['clock', 'date', 'countdown']));
+  document.fonts?.addEventListener?.('loadingdone', () => { rerenderBlocks(['clock', 'date', 'countdown']); fitTicker(); });
 
   document.addEventListener('DOMContentLoaded', async () => {
     await refreshAll();

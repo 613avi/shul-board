@@ -36,6 +36,7 @@ window.SB_I18N = (() => {
     'display.zmanim.alotHaShachar': 'Alos Hashachar',
     'display.zmanim.misheyakir': 'Misheyakir',
     'display.zmanim.sunrise': 'Netz Hachama',
+    'display.zmanim.sunriseVisible': 'Visible Netz',
     'display.zmanim.sofZmanShmaMGA': 'Sof Zman Krias Shma (M"A)',
     'display.zmanim.sofZmanShma': 'Sof Zman Krias Shma (Gra)',
     'display.zmanim.sofZmanTfillaMGA': 'Sof Zman Tefillah (M"A)',
