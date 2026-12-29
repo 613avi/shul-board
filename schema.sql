@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS media (
   filename      TEXT NOT NULL,
   content_type  TEXT NOT NULL,
   size          INTEGER NOT NULL,
-  kind          TEXT NOT NULL,               -- image | pdf | other
+  kind          TEXT NOT NULL,               -- image | pdf | font
   created_at    INTEGER NOT NULL,
   created_by    TEXT
 );

@@ -126,14 +126,22 @@ window.SB_OFFLINE = (() => {
     const P = window.SB_PRESETS, chosenDesign = bundle.data?.config?.design || {};
     const blockFonts = (bundle.data?.screens?.screens || [])
       .flatMap(sc => (sc.blocks || []).flatMap(b => Object.values(b.fonts || {})));
+    const media = {};
+    let mediaBytes = 0;
     for (const id of new Set([chosenDesign.font, ...Object.values(chosenDesign.fonts || {}), ...blockFonts])) {
       const f = P?.byId(P.FONTS, id);
+      // גופן שהועלה מוטמע תמיד, גם בייצוא בלי קבצים
+      if (f?.url) {
+        try {
+          const blob = await blobOf(f.url);
+          mediaBytes += blob.size;
+          media[f.url] = await toDataUri(blob);
+        } catch { /* הקובץ נמחק — הצג ייפול לגופן ברירת המחדל */ }
+      }
       if (fontsUrl && f?.load && !fontsUrl.includes(f.load)) fontsUrl = fontsUrl.replace('&display=swap', `&${f.load}&display=swap`);
     }
     const fontCss = fontsUrl ? await inlineFonts(fontsUrl, onStep) : '';
 
-    const media = {};
-    let mediaBytes = 0;
     if (includeMedia) {
       const urls = mediaUrls(bundle);
       let done = 0;

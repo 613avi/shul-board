@@ -12,6 +12,19 @@
   --tr-gold: #b08d4f;
 }
 
+/* אבן ירושלמית בסגנון הזה היא אבן בהירה עם פאנלים בהירים, ולכן כל הטקסט כהה.
+   (הערכה עצמה, בשאר הסגנונות, מחשיכה את האבן ומשתמשת בטקסט קרם.) */
+body[data-theme="stone"][data-board-style="traditional"] {
+  --stone-shade: linear-gradient(rgba(255, 247, 228, .28), rgba(255, 247, 228, .12));
+  --text: #3f2b12;
+  --text-dim: #64492a;
+  --accent: #8a4510;
+  --accent-2: #7a3b1d;
+  --border: rgba(107, 79, 42, .4);
+  --tr-ink: #573d1c;
+  --tr-ink-soft: #654a27;
+}
+
 /* ---------- מסגרת חיצונית מגולפת ---------- */
 #display-root[data-style="traditional"] {
   --frame: 1.4vmin;
@@ -156,6 +169,7 @@ body[data-theme="royal"] #display-root[data-style="traditional"],
 body[data-theme="ocean"] #display-root[data-style="traditional"],
 body[data-theme="charcoal"] #display-root[data-style="traditional"],
 body[data-theme="sunset"] #display-root[data-style="traditional"],
+body[data-theme="onyx"] #display-root[data-style="traditional"],
 body[data-theme="slate"] #display-root[data-style="traditional"] {
   --tr-ink: #e6c87a;
   --tr-ink-soft: #cbb083;
@@ -174,6 +188,7 @@ body[data-theme="royal"] #display-root[data-style="traditional"] .card h2,
 body[data-theme="ocean"] #display-root[data-style="traditional"] .card h2,
 body[data-theme="charcoal"] #display-root[data-style="traditional"] .card h2,
 body[data-theme="sunset"] #display-root[data-style="traditional"] .card h2,
+body[data-theme="onyx"] #display-root[data-style="traditional"] .card h2,
 body[data-theme="slate"] #display-root[data-style="traditional"] .card h2 {
   text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
 }
@@ -188,6 +203,7 @@ body[data-theme="royal"] #display-root[data-style="traditional"] #zmanim-table t
 body[data-theme="ocean"] #display-root[data-style="traditional"] #zmanim-table td:last-child,
 body[data-theme="charcoal"] #display-root[data-style="traditional"] #zmanim-table td:last-child,
 body[data-theme="sunset"] #display-root[data-style="traditional"] #zmanim-table td:last-child,
+body[data-theme="onyx"] #display-root[data-style="traditional"] #zmanim-table td:last-child,
 body[data-theme="slate"] #display-root[data-style="traditional"] #zmanim-table td:last-child {
   background: rgba(0, 0, 0, .28);
   box-shadow: inset 0 0 0 .12vmin rgba(214, 178, 105, .25);

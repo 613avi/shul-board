@@ -34,6 +34,12 @@ export async function snapshotLook(env, shulId) {
   const screens = normalize('screens', get('screens') || DEFAULTS.screens);
   const design = { ...config.design };
   delete design.logo;               // הלוגו הוא זהות של בית הכנסת, לא חלק מהמראה
+  // גופן שהועלה שייך לבית הכנסת שהעלה אותו; בתבנית המקום חוזר לגופן הרגיל
+  const own = (id) => typeof id === 'string' && id.startsWith('up-');
+  const shared = (fonts) => Object.fromEntries(Object.entries(fonts || {}).filter(([, id]) => !own(id)));
+  if (own(design.font)) delete design.font;
+  if (design.fonts) design.fonts = shared(design.fonts);
+  for (const sc of screens.screens || []) for (const b of sc.blocks || []) if (b.fonts) b.fonts = shared(b.fonts);
   return { design, screens, display: config.display || { showUpcoming: true } };
 }
 
