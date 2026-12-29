@@ -67,6 +67,7 @@ window.SB_I18N = (() => {
     'display.next.inHours': 'in {h}h {min}m',
     'display.next.inHoursExact': 'in {h}h',
     'display.next.now': 'now',
+    'display.next.underMinute': 'under a minute',
     'display.countdown.next': 'Next Minyan',
     'display.countdown.none': 'No more minyanim today',
     'display.countdown.at': 'at {time}',

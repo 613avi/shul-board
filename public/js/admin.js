@@ -586,7 +586,8 @@
   }
 
   const presetMatches = (p, d) =>
-    p.theme === d.theme && p.style === d.style && p.layout === d.layout && p.font === d.font;
+    p.theme === d.theme && p.style === d.style && p.layout === d.layout && p.font === d.font &&
+    !Object.values(d.fonts || {}).some(Boolean);
 
   // כרטיס בגלריה: ציור סכמטי של הלוח בצבעי הערכה — בלי לטעון iframe לכל מראה
   function presetCard(p, active, onClick) {
@@ -618,7 +619,7 @@
   function applyPreset(p) {
     const d = design();
     d.preset = p.id;
-    d.theme = p.theme; d.style = p.style; d.layout = p.layout; d.font = p.font;
+    d.theme = p.theme; d.style = p.style; d.layout = p.layout; d.font = p.font; d.fonts = {};
     d.accent = '';
     markDirty();
     renderDesign();
@@ -640,7 +641,7 @@
   // המראה של הלוח המוכן על גבי מה שכבר נבחר: הלוגו, הרקע והגודל נשארים
   function starterDesign(st) {
     const p = P.byId(P.DESIGN_PRESETS, st.preset);
-    return { ...design(), preset: p.id, theme: p.theme, style: p.style, layout: p.layout, font: p.font, accent: '' };
+    return { ...design(), preset: p.id, theme: p.theme, style: p.style, layout: p.layout, font: p.font, fonts: {}, accent: '' };
   }
   function feedStarter(frame, st) {
     const w = frame.contentWindow, t = starterTemplate(st);
@@ -758,6 +759,7 @@
     fillSelect('#d-style', P.STYLES, d.style);
     fillSelect('#d-layout', P.LAYOUTS, d.layout);
     renderFontRow('#d-font-row');
+    renderFontParts('#d-font-parts');
 
     const themeAccent = (P.byId(P.THEMES, d.theme) || P.THEMES[0]).swatch.accent;
     qs('#d-accent').value = d.accent || themeAccent;
@@ -903,18 +905,53 @@
       row.appendChild(b);
     }
   }
-  function renderFontRow(sel, after) {
+  function renderFontRow(sel, after, list = P.FONTS) {
     const fr = qs(sel);
     if (!fr) return;
     const d = design();
     fr.innerHTML = '';
-    for (const f of P.FONTS) {
+    loadFontCatalog();
+    for (const f of list) {
       const chip = el('button', {
         class: `chip${f.id === d.font ? ' active' : ''}`, type: 'button',
         onclick: () => { tune(x => { x.font = f.id; }); if (after) after(); },
       }, f.name, el('span', { class: 'sub' }, f.desc));
       chip.style.fontFamily = f.sample;
       fr.appendChild(chip);
+    }
+  }
+
+  // הגופנים שאינם נטענים עם הדף — כדי שכל אפשרות תופיע בגופן שלה
+  function loadFontCatalog() {
+    if (document.getElementById('font-catalog')) return;
+    const query = P.FONTS.filter(f => f.load).map(f => f.load).join('&');
+    document.head.appendChild(el('link', {
+      id: 'font-catalog', rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?${query}&display=swap`,
+    }));
+  }
+
+  // גופן נפרד לכל חלק בצג (P.FONT_PARTS); "כמו הגופן הכללי" = ריק
+  function renderFontParts(sel) {
+    const box = qs(sel);
+    if (!box) return;
+    const fonts = design().fonts || {};
+    box.innerHTML = '';
+    for (const part of P.FONT_PARTS) {
+      const id = `d-font-${part.id}`;
+      const select = el('select', {
+        id, onchange: (e) => tune(x => { x.fonts = { ...x.fonts, [part.id]: e.target.value }; }),
+      }, el('option', { value: '' }, 'כמו הגופן הכללי'));
+      for (const f of P.FONTS) {
+        if (f.id === 'classic') continue;   // צירוף של שני גופנים, לא גופן אחד
+        const o = el('option', { value: f.id }, f.name);
+        o.style.fontFamily = f.sample;
+        select.appendChild(o);
+      }
+      select.value = fonts[part.id] || '';
+      const sample = el('span', { class: 'font-sample' }, part.sample);
+      const chosen = P.byId(P.FONTS, fonts[part.id]) || P.byId(P.FONTS, design().font);
+      if (chosen) sample.style.fontFamily = chosen.sample;
+      box.appendChild(el('div', { class: 'font-part' }, el('label', { for: id }, part.name), select, sample));
     }
   }
 
@@ -1418,7 +1455,7 @@
     renderPresetGrid('#wz-presets', (p) => { applyPreset(p); wzFillLook(); });
     renderCommunity('#wz-community');
     renderThemeRow('#wz-themes', wzFillLook);
-    renderFontRow('#wz-fonts', wzFillLook);
+    renderFontRow('#wz-fonts', wzFillLook, P.FONTS.filter(f => !f.more || f.id === design().font));
 
     const themeAccent = (P.byId(P.THEMES, d.theme) || P.THEMES[0]).swatch.accent;
     qs('#wz-accent').value = d.accent || themeAccent;

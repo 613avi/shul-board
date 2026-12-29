@@ -1027,13 +1027,15 @@
     const dow = now().getDay();
     // day: היום שבו התפילה מתקיימת (5 שישי, 6 שבת). בשישי הלוח מציג גם את תפילות
     // השבת, אבל "התפילה הבאה" והעמעום של מה שעבר נוגעים רק לתפילות של היום.
+    // לכן תפילות השבת נבדקות מול יום שבת (6) ולא מול היום: רשומה שסומנה "שבת" בלבד
+    // הייתה נעלמת מהלוח בשישי.
     const FRI = { day: 5 }, SAT = { day: 6 };
     pushEntries(rows, room.shabbat.kabbalat,            T('display.prayer.kabbalat',       'קבלת שבת'),     dow, ctx, FRI);
     pushEntries(rows, room.shabbat.arvitLeil,           T('display.prayer.arvitLeil',      'ערבית ליל שבת'), dow, ctx, FRI);
     pushEntries(rows, room.shabbat.minchaErevOffsets,   T('display.prayer.minchaErev',     'מנחה ערב שבת'), dow, ctx, FRI);
-    pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    dow, ctx, SAT);
-    pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     dow, ctx, SAT);
-    pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  dow, ctx, SAT);
+    pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    6, ctx, SAT);
+    pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     6, ctx, SAT);
+    pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  6, ctx, SAT);
     pushCustom(rows, room, dow, ctx);
     return rows;
   }
@@ -1173,7 +1175,7 @@
         const mins = parseTime(m.time);
         const isNext = next && next.group === group && next.time === m.time && next.roomName === m.roomName;
         const isPast = flag('nextHighlight') && !isNaN(mins) && mins < nowMin && (m.day == null || m.day === dow);
-        const badge = isNext ? `<span class="next-in">${untilText(next.minutes)}</span>` : '';
+        const badge = isNext ? untilBadge(parseHM(next.time)) : '';
         const shown = m.label ? `<span class="ptime-text">${m.label}</span>` : (showT(m.time) || '—');
         return `<tr class="${isNext ? 'next-minyan' : isPast ? 'past-minyan' : ''}"><td class="ptime">${shown}${badge}</td>${showRoomCol ? `<td class="proom">${m.roomName}</td>` : ''}</tr>`;
       }).join('');
@@ -1214,16 +1216,22 @@
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const m = allMinyansToday().find(r => parseTime(r.time) >= nowMin);
     if (!m) return null;
-    return { ...m, minutes: parseTime(m.time) - nowMin };
+    return m;
   }
 
-  function untilText(minutes) {
-    if (minutes <= 0) return T('display.next.now', 'עכשיו');
+  // "בעוד X דק׳" — אותן דקות שמראה שעון הספירה לאחור (מעוגל למטה, לפי השניות).
+  // השעה נשמרת על התג ו-tickClocks מעדכן אותו כל שנייה, כדי ששניהם לא ייפרדו.
+  function untilText(ms) {
+    if (ms <= 0) return T('display.next.now', 'עכשיו');
+    const minutes = Math.floor(ms / 60000);
+    if (!minutes) return T('display.next.underMinute', 'פחות מדקה');
     if (minutes < 60) return T('display.next.in', `בעוד ${minutes} דק׳`, { min: minutes });
     const h = Math.floor(minutes / 60), mm = minutes % 60;
     return mm ? T('display.next.inHours', `בעוד ${h} שע׳ ו-${mm} דק׳`, { h, min: mm })
       : T('display.next.inHoursExact', `בעוד ${h} שע׳`, { h });
   }
+  const untilBadge = (target) =>
+    `<span class="next-in" data-at="${target.getTime()}">${untilText(target - now())}</span>`;
 
   // ---------- memorial ----------
   // שם החודש מהניהול הוא בלי ניקוד ("אלול"), ומ-hebcal עם ניקוד ("אֱלוּל").
@@ -1374,6 +1382,22 @@
       root.setAttribute('data-font', d.font || 'classic');
       // גופנים שלא נטענים מראש עם הדף (display.html) — רק למי שבחר בהם
       if (d.font === 'elegant' || d.style === 'gilded') ensureFont('elegant', 'family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@200;300;400;500;600');
+      const P = window.SB_PRESETS;
+      const useFont = (id) => {
+        const f = P?.byId(P.FONTS, id);
+        if (f?.load) ensureFont(f.id, f.load);
+        return f;
+      };
+      // ל"אלגנטי" יש כללים משלו (gilded.css); כל שאר הגופנים הנטענים — דרך --font-main
+      const main = useFont(d.font);
+      const webfont = !!main?.load && main.id !== 'elegant';
+      root.toggleAttribute('data-webfont', webfont);
+      root.style.setProperty('--font-main', webfont ? main.sample : '');
+      for (const part of P?.FONT_PARTS || []) {
+        const f = useFont(d.fonts?.[part.id]);
+        root.toggleAttribute(`data-font-${part.id}`, !!f);
+        root.style.setProperty(`--font-${part.id}`, f ? f.sample : '');
+      }
       root.style.setProperty('--fs', String(d.scale || 1));
     }
     applyDensity();
@@ -1562,7 +1586,6 @@
         const par = findParashaText(shabbatHd);
         const special = todayEvents(shabbatHd).filter(e => e.getFlags() & (flags.SPECIAL_SHABBAT | flags.CHAG | flags.ROSH_CHODESH))
           .map(e => stripNikud(e.render('he'))).slice(0, 2);
-        const room = state.rooms[0];
         const rows = [];
         // השעה המלאה של רשומה ביום שישי / בשבת — להדגשת התפילה הבאה
         const at = (dow, hm) => {
@@ -1572,38 +1595,48 @@
           d.setHours(Number(m[1]), Number(m[2]), 0, 0);
           return d;
         };
-        // הרשומה הראשונה שחלה ביום המבוקש; טקסט גולמי מוצג כמו שהוא
-        const add = (label, list, dow) => {
-          if (!room) return;
-          for (const e of (list || [])) {
-            const r = resolveTimeEntry(e, dow, ctx);
-            if (r) { rows.push({ label, shown: r.label || showT(r.time), at: at(dow, r.time) }); return; }
+        // כל המניינים שחלים ביום המבוקש, מכל החדרים ולפי השעה; טקסט גולמי מוצג כמו
+        // שהוא. שם החדר מופיע רק כשתפילות השבת מתפרסות על יותר מחדר אחד.
+        const perRoom = new Set();
+        const add = (label, key, dow) => {
+          const found = [];
+          for (const room of state.rooms) {
+            for (const e of (room.shabbat[key] || [])) {
+              const r = resolveTimeEntry(e, dow, ctx);
+              if (!r) continue;
+              perRoom.add(room);
+              found.push({ label, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
+            }
           }
+          rows.push(...found.sort((a, b) => (a.at || 0) - (b.at || 0)));
         };
         const addFixed = (label, d) => rows.push({ label, shown: showT(fmtTime(d)), at: d });
-        add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), room?.shabbat.minchaErevOffsets, 5);
+        add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), 'minchaErevOffsets', 5);
         addFixed(T('display.shabbat.candles', 'הדלקת נרות'), ctx.candle);
-        add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), room?.shabbat.arvitLeil, 5);
-        add(T('display.prayer.shacharit', 'שחרית'), room?.shabbat.shacharit, 6);
-        add(T('display.prayer.mincha', 'מנחה'), room?.shabbat.mincha, 6);
+        add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), 'arvitLeil', 5);
+        add(T('display.prayer.shacharit', 'שחרית'), 'shacharit', 6);
+        add(T('display.prayer.mincha', 'מנחה'), 'mincha', 6);
         addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);
         if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
-        add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), room?.shabbat.arvitMotzashOffsets, 6);
+        add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
 
         // התפילה הבאה — רק בשישי ובשבת, כשהזמנים הם של היום עצמו
         const now = new Date(Date.now() + tzShift());
         const nextOn = block.next === 'on' || (block.next !== 'off' && flag('nextHighlight'));
         const live = nextOn && (now.getDay() === 5 || now.getDay() === 6);
         const today = now.toDateString();
-        const next = live ? rows.find(r => r.at && r.at.toDateString() === today && r.at >= now) : null;
+        const next = live
+          ? rows.filter(r => r.at && r.at.toDateString() === today && r.at >= now).sort((a, b) => a.at - b.at)[0]
+          : null;
         const cls = (r) => !live ? '' : r === next ? 'next-minyan' : (r.at && r.at < now ? 'past-minyan' : '');
-        const badge = (r) => r === next ? `<span class="next-in">${untilText(Math.round((r.at - now) / 60000))}</span>` : '';
+        const badge = (r) => r === next ? untilBadge(r.at) : '';
+        const name = (r) => r.label + (r.room && perRoom.size > 1 ? ` <small class="sh-room">${escapeText(r.room)}</small>` : '');
 
         const parLine = [par && stripNikud(par), ...special].filter(Boolean).join(' · ');
         const parHtml = parLine ? `<div class="sh-parasha">${parLine}</div>` : '';
         const rowsHtml = block.rows === 'zmanim'
-          ? `<table class="sh-table"><tbody>${rows.map(r => `<tr class="${cls(r)}"><td>${r.label}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
-          : rows.map(r => `<div class="sh-row ${cls(r)}"><span>${r.label}${badge(r)}</span><b>${r.shown}</b></div>`).join('');
+          ? `<table class="sh-table"><tbody>${rows.map(r => `<tr class="${cls(r)}"><td>${name(r)}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
+          : rows.map(r => `<div class="sh-row ${cls(r)}"><span>${name(r)}${badge(r)}</span><b>${r.shown}</b></div>`).join('');
         if (block.fixedParasha !== false && parHtml) {
           card.querySelector('.blk-viewport').insertAdjacentHTML('beforebegin', parHtml);
           body.innerHTML = rowsHtml;
@@ -1776,6 +1809,10 @@
       svg.querySelector('.hand-h')?.setAttribute('transform', `rotate(${h * 30} 50 50)`);
       svg.querySelector('.hand-m')?.setAttribute('transform', `rotate(${m * 6} 50 50)`);
       svg.querySelector('.hand-sec')?.setAttribute('transform', `rotate(${s * 6} 50 50)`);
+    });
+    document.querySelectorAll('.next-in[data-at]').forEach(e => {
+      const text = untilText(Number(e.dataset.at) - now);
+      if (e.textContent !== text) e.textContent = text;
     });
     const cds = document.querySelectorAll('.blk-countdown');
     if (cds.length) {
@@ -2266,6 +2303,7 @@
         if (typeof incoming[k] === 'number') design[k] = incoming[k];
       }
       if (incoming.logo && typeof incoming.logo === 'object') design.logo = incoming.logo;
+      if (incoming.fonts && typeof incoming.fonts === 'object') design.fonts = { ...incoming.fonts };
       _preview.design = design;
       if (event.data.display && typeof event.data.display === 'object') _preview.display = { ...event.data.display };
       // שיטת החישוב והמיקום, כדי שהחלפת השיטה בניהול תיראה מיד
@@ -2273,6 +2311,7 @@
       if (!state.config) return;   // הטעינה הראשונה תחיל
       applyPreviewOverrides();
       applyDesign();
+      if (incoming.font || incoming.fonts) rerenderBlocks(['clock', 'date', 'countdown']);   // הגודל נמדד לפי הגופן
       safe('upcoming', renderUpcoming);
       // הלוגו, השפה והזמנים יושבים בתוך קוביות — מציירים מחדש כדי שהשינוי ייראה
       if (incoming.logo || event.data.display || event.data.location) { applyScreens(); lightRefresh(); }
@@ -2290,11 +2329,21 @@
     }
   });
 
+  // גודל השעון נקבע לפי רוחב הטקסט, וגופן שנטען אחרי הציור רחב או צר מהגופן הזמני
+  document.fonts?.addEventListener?.('loadingdone', () => rerenderBlocks(['clock', 'date', 'countdown']));
+
   document.addEventListener('DOMContentLoaded', async () => {
     await refreshAll();
     renderClock();
-    setInterval(() => { renderClock(); try { tickClocks(); } catch {} }, 1000);
-    setInterval(lightRefresh, 60 * 1000);
+    // הציור מחדש קורה כשהדקה מתחלפת בשעון, ולא 60 שניות מרגע הטעינה — אחרת
+    // "התפילה הבאה" בלוח עוברת לתפילה הבאה באיחור של עד דקה.
+    let minute = now().getMinutes();
+    setInterval(() => {
+      renderClock();
+      try { tickClocks(); } catch {}
+      const m = now().getMinutes();
+      if (m !== minute) { minute = m; lightRefresh(); }
+    }, 1000);
     setInterval(refreshAll, 5 * 60 * 1000);
     // בדיקת שינויים כל 3 דקות. השעון והזמנים מחושבים מקומית,
     // כך שגם הקצב הזה שומר את הפלטפורמה בתוך המכסה החינמית.

@@ -1278,6 +1278,19 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
 #display-root[data-font="varela"] h1, #display-root[data-font="varela"] h2, #display-root[data-font="varela"] h3,
 #display-root[data-font="varela"] .clock, #display-root[data-font="varela"] table { font-family: 'Varela Round', 'Rubik', sans-serif; }
 
+/* ===== גופני הקטלוג שנטענים לפי דרישה (FONTS.load ב-presets.js) =====
+   כלל אחד לכולם: applyDesign כותב את הגופן ל---font-main. */
+#display-root[data-webfont],
+#display-root[data-webfont] h1, #display-root[data-webfont] h2, #display-root[data-webfont] h3,
+#display-root[data-webfont] .clock, #display-root[data-webfont] table { font-family: var(--font-main); }
+
+/* ===== גופן נפרד לכל חלק (design.fonts) =====
+   בחירה מפורשת של הגבאי, ולכן !important — גוברת גם על הגופנים של הסגנונות. */
+#display-root[data-font-titles] :is(h1, h2, h3, .sh-parasha, .cd-name, .d-heb, .d-parasha, .tx-title) { font-family: var(--font-titles) !important; }
+#display-root[data-font-times] :is(.ptime, .zmanim-card td:last-child, .sh-table td:last-child, .sh-row b, .shabbat-shared b, .sr-time, .cd-time, .cd-at) { font-family: var(--font-times) !important; }
+#display-root[data-font-clock] :is(.clock, .clock *, .blk-clock:not(.face-seven) .big-time, .blk-clock .bt-date, .blk-clock svg .num) { font-family: var(--font-clock) !important; }
+#display-root[data-font-text] :is(.tx-body, .dd-type, .dd-text, .dd-by, .mentions-bar, .mention, .announcements-container, #announcements-ticker, #memorial-list, #memorial-list *, .sr-title, .sr-meta, .td-item, .ln-name, .ln-val, .om-text, .display-footer) { font-family: var(--font-text) !important; }
+
 /* ===== פריסה: עמודה אחת ===== */
 #display-root[data-layout="stacked"] .display-main {
     grid-template-columns: 1fr;

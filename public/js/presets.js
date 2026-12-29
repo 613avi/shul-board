@@ -63,7 +63,41 @@ window.SB_PRESETS = (() => {
     { id: 'secular', name: 'סקולר',        desc: 'שלטים ולוחות — עבה ובולט',      sample: "'Secular One', sans-serif" },
     { id: 'alef',    name: 'אלף',          desc: 'קלאסי-מודרני, קריא מאוד',       sample: "'Alef', sans-serif" },
     { id: 'varela',  name: 'ורלה',         desc: 'רך ועגול',                      sample: "'Varela Round', sans-serif" },
-    { id: 'elegant', name: 'אלגנטי',       desc: 'כותרות סריף וספרות נקיות — ללוח באנגלית', sample: "'Cormorant Garamond', serif" },
+    // more — לא מוצג באשף ההקמה, כדי שהבחירה שם תישאר קצרה
+    // load — נטען מ-Google Fonts רק כשהגופן נבחר (וגם בניהול ובייצוא הלא מקוון)
+    { id: 'notoserif', name: 'סידור', desc: 'סריף עברי מלא ומכובד, קריא גם מרחוק', sample: "'Noto Serif Hebrew', serif", load: 'family=Noto+Serif+Hebrew:wght@400;600;700;900' },
+    { id: 'bellefair', name: 'בלפייר', desc: 'דק ואלגנטי, כמו הזמנה חגיגית', sample: "'Bellefair', serif", load: 'family=Bellefair' },
+    { id: 'suez', name: 'סואץ', desc: 'סריף עבה ומרשים לשלט', sample: "'Suez One', serif", load: 'family=Suez+One' },
+    { id: 'miriam', name: 'מרים', desc: 'מרים הקלאסי בגרסה נקייה', sample: "'Miriam Libre', sans-serif", load: 'family=Miriam+Libre:wght@400;700' },
+    { id: 'plex', name: 'פלקס', desc: 'מודרני ומדויק, ספרות ברורות', sample: "'IBM Plex Sans Hebrew', sans-serif", load: 'family=IBM+Plex+Sans+Hebrew:wght@400;600;700' },
+    { id: 'fredoka', name: 'פרדוקה', desc: 'עגול ועליז, לתלמוד תורה ולקהילה צעירה', sample: "'Fredoka', sans-serif", load: 'family=Fredoka:wght@400;600;700' },
+    { id: 'elegant', name: 'אלגנטי',       desc: 'כותרות סריף וספרות נקיות — ללוח באנגלית', sample: "'Cormorant Garamond', serif",
+      load: 'family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@200;300;400;500;600' },
+    { id: 'notosans', name: 'נוטו', desc: 'נקי ומאוזן, מתאים לכל לוח', sample: "'Noto Sans Hebrew', sans-serif", load: 'family=Noto+Sans+Hebrew:wght@400;600;800', more: true },
+    { id: 'opensans', name: 'אופן סאנס', desc: 'פתוח וברור, מוכר מהאינטרנט', sample: "'Open Sans', sans-serif", load: 'family=Open+Sans:wght@400;600;800', more: true },
+    { id: 'googlesans', name: 'גוגל סאנס', desc: 'מודרני ורך', sample: "'Google Sans', sans-serif", load: 'family=Google+Sans:wght@400;700', more: true },
+    { id: 'arimo', name: 'אריאל', desc: 'פשוט ומוכר, כמו אריאל', sample: "'Arimo', sans-serif", load: 'family=Arimo:wght@400;700', more: true },
+    { id: 'tinos', name: 'טיימס', desc: 'כמו עיתון או מסמך רשמי', sample: "'Tinos', serif", load: 'family=Tinos:wght@400;700', more: true },
+    { id: 'cardo', name: 'קארדו', desc: 'סריף עתיק, כמו דפוס ישן', sample: "'Cardo', serif", load: 'family=Cardo:wght@400;700', more: true },
+    { id: 'libertinus', name: 'ליברטינוס', desc: 'סריף ספרותי ועדין', sample: "'Libertinus Serif', serif", load: 'family=Libertinus+Serif:wght@400;700', more: true },
+    { id: 'bonanova', name: 'בונה נובה', desc: 'סריף קליגרפי ומעוצב', sample: "'Bona Nova', serif", load: 'family=Bona+Nova:wght@400;700', more: true },
+    { id: 'rounded', name: 'עגול', desc: 'קווים עגולים ונקיים', sample: "'M PLUS Rounded 1c', sans-serif", load: 'family=M+PLUS+Rounded+1c:wght@400;700;800', more: true },
+    { id: 'karantina', name: 'קרנטינה', desc: 'צר וגבוה, לכותרות גדולות', sample: "'Karantina', sans-serif", load: 'family=Karantina:wght@400;700', more: true },
+    { id: 'handjet', name: 'נקודות', desc: 'כמו לוח אלקטרוני', sample: "'Handjet', sans-serif", load: 'family=Handjet:wght@400;700', more: true },
+    { id: 'amatic', name: 'אמטיק', desc: 'כתב יד דק וגבוה', sample: "'Amatic SC', cursive", load: 'family=Amatic+SC:wght@400;700', more: true },
+    { id: 'playpen', name: 'מחברת', desc: 'כתב יד ברור ונעים', sample: "'Playpen Sans Hebrew', cursive", load: 'family=Playpen+Sans+Hebrew:wght@400;700', more: true },
+    { id: 'gveret', name: 'גברת לוין', desc: 'כתב יד עברי מחובר', sample: "'Gveret Levin', cursive", load: 'family=Gveret+Levin', more: true },
+    { id: 'solitreo', name: 'סוליטראו', desc: 'כתב יד ספרדי מסורתי', sample: "'Solitreo', cursive", load: 'family=Solitreo', more: true },
+    { id: 'rashi', name: 'כתב רש״י', desc: 'אותיות רש״י — לטקסט תורני', sample: "'Noto Rashi Hebrew', serif", load: 'family=Noto+Rashi+Hebrew:wght@400;700', more: true },
+  ];
+
+  // חלקים בצג שאפשר לתת להם גופן משלהם (config.design.fonts). ריק = הגופן הכללי.
+  // אילו אלמנטים שייכים לכל חלק — ב-css/board.css, תחת data-font-<id>.
+  const FONT_PARTS = [
+    { id: 'titles', name: 'כותרות',      sample: 'זמני תפילות' },
+    { id: 'times',  name: 'שעות התפילה והזמנים', sample: '06:30 · 19:45' },
+    { id: 'clock',  name: 'שעון',        sample: '12:34' },
+    { id: 'text',   name: 'טקסט והודעות', sample: 'לעילוי נשמת' },
   ];
 
   // ---------- מראות מוכנים ----------
@@ -451,6 +485,7 @@ window.SB_PRESETS = (() => {
       style:  byId(STYLES, d.style) ? d.style : preset.style,
       layout: byId(LAYOUTS, d.layout) ? d.layout : preset.layout,
       font:   byId(FONTS, d.font) ? d.font : preset.font,
+      fonts:  Object.fromEntries(FONT_PARTS.map(p => [p.id, byId(FONTS, d.fonts?.[p.id]) ? d.fonts[p.id] : ''])),
       accent: /^#[0-9a-f]{6}$/i.test(d.accent || '') ? d.accent : '',
       scale:  typeof d.scale === 'number' ? Math.min(1.5, Math.max(0.7, d.scale)) : 1,
       density: ['auto', 'normal', 'compact', 'dense'].includes(d.density) ? d.density : 'auto',
@@ -482,5 +517,5 @@ window.SB_PRESETS = (() => {
     { id: 'shabbat',     name: 'שבת' },
   ];
 
-  return { THEMES, STYLES, LAYOUTS, FONTS, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
+  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
 })();
