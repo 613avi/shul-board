@@ -127,7 +127,7 @@ window.SB_OFFLINE = (() => {
       .flatMap(sc => (sc.blocks || []).flatMap(b => Object.values(b.fonts || {})));
     for (const id of new Set([chosenDesign.font, ...Object.values(chosenDesign.fonts || {}), ...blockFonts])) {
       const f = P?.byId(P.FONTS, id);
-      if (fontsUrl && f?.load && f.id !== 'elegant') fontsUrl = fontsUrl.replace('&display=swap', `&${f.load}&display=swap`);
+      if (fontsUrl && f?.load && !fontsUrl.includes(f.load)) fontsUrl = fontsUrl.replace('&display=swap', `&${f.load}&display=swap`);
     }
     const fontCss = fontsUrl ? await inlineFonts(fontsUrl, onStep) : '';
 

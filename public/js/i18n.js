@@ -71,6 +71,7 @@ window.SB_I18N = (() => {
     'display.countdown.next': 'Next Minyan',
     'display.countdown.none': 'No more minyanim today',
     'display.countdown.at': 'at {time}',
+    'display.countdown.atTomorrow': 'tomorrow at {time}',
     'display.loading': 'Loading…',
     'display.weather.clear': 'Clear',
     'display.weather.partly': 'Partly cloudy',
@@ -205,7 +206,7 @@ window.SB_I18N = (() => {
   // נשמר מה שנכתב לכל צומת, כדי לא לתרגם פעמיים ולא להיכנס ללולאה מול המשקיף.
   const _written = new WeakMap();   // צומת טקסט -> הערך שכתבנו
   const _attrs = new WeakMap();     // אלמנט -> { attr: { src, out } }
-  const ATTRS = ['placeholder', 'title', 'aria-label'];
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'label'];
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE']);
 
   function srcText(text) {
@@ -243,7 +244,7 @@ window.SB_I18N = (() => {
     }
     for (const [n, out] of hits) { n.nodeValue = out; _written.set(n, out); }
 
-    const els = node.querySelectorAll ? [...node.querySelectorAll('[placeholder],[title],[aria-label]')] : [];
+    const els = node.querySelectorAll ? [...node.querySelectorAll('[placeholder],[title],[aria-label],optgroup[label]')] : [];
     if (node.nodeType === 1 && ATTRS.some(a => node.hasAttribute(a))) els.push(node);
     for (const el of els) {
       if (el.closest('[data-i18n-skip]')) continue;
