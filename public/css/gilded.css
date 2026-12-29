@@ -13,15 +13,11 @@ html[data-theme="onyx"], body[data-theme="onyx"] {
     --accent-2: #eedcb0;
     --border: rgba(217, 180, 106, 0.22);
 }
-/* זוהר חם מלמעלה, כחול-ירקרק עמוק בפינה, ורשת כוכבי שמונה בשקיפות 3% */
-body[data-theme="onyx"] .display-body,
+/* מעבר עדין מלמעלה למטה, ורשת כוכבי שמונה בשקיפות 3% */
 body[data-theme="onyx"].display-body {
     background:
-        radial-gradient(ellipse 70% 45% at 50% -8%, rgba(217, 180, 106, 0.13), transparent 70%),
-        radial-gradient(ellipse 60% 60% at 0% 100%, rgba(22, 52, 66, 0.55), transparent 70%),
-        radial-gradient(ellipse 50% 50% at 100% 100%, rgba(40, 24, 52, 0.45), transparent 70%),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23d9b46a' stroke-opacity='.035' stroke-width='1'%3E%3Cpath d='M36 14l6.4 15.6L58 36l-15.6 6.4L36 58l-6.4-15.6L14 36l15.6-6.4z'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3C/g%3E%3C/svg%3E"),
-        #07090f;
+        linear-gradient(to bottom, #14130f 0%, #07090f 45%, #0a1118 100%);
 }
 
 /* ---------- גופן "אלגנטי" ---------- */
@@ -217,18 +213,14 @@ html[dir="rtl"] #display-root[data-style="gilded"] .tefillot-card tr.next-minyan
 #display-root[data-style="gilded"] .blk-shabbat .sh-row.next-minyan b,
 #display-root[data-style="gilded"] .blk-shabbat tr.next-minyan td:last-child { color: var(--accent); text-shadow: 0 0 1.4vmin var(--gd-glow); }
 
-/* ---------- כותרת: שם בית הכנסת בזהב מבריק ---------- */
+/* ---------- כותרת: שם בית הכנסת בזהב ---------- */
 #display-root[data-style="gilded"] .display-header { padding: 0 1vmin; }
 #display-root[data-style="gilded"] .display-header h1 {
     font-family: var(--gd-serif);
     font-weight: 700;
     letter-spacing: 0.015em;
     line-height: 1;
-    background: linear-gradient(180deg, #fbf1d6 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #5a3d10) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0.4vmin 1.2vmin rgba(0, 0, 0, 0.5));
+    color: var(--accent);
 }
 #display-root[data-style="gilded"] .display-header h1 { font-size: calc(var(--fs, 1) * 6vmin); }
 #display-root[data-style="gilded"] .display-header .sub { color: var(--text-dim); letter-spacing: 0.04em; }
@@ -249,10 +241,9 @@ html[dir="rtl"] #display-root[data-style="gilded"] .blk-date .d-greg { letter-sp
 }
 #display-root[data-style="gilded"] .blk-clock .big-time small { color: var(--accent); font-weight: 300; }
 
-/* ---------- התפילה הבאה: זוהר במרכז הלוח ---------- */
+/* ---------- התפילה הבאה ---------- */
 #display-root[data-style="gilded"] .blk-countdown {
     background:
-        radial-gradient(ellipse 70% 90% at 50% 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
         linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, var(--text) 6%), color-mix(in srgb, var(--bg) 97%, var(--text) 1.5%));
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
@@ -268,11 +259,7 @@ html[dir="rtl"] #display-root[data-style="gilded"] .blk-date .d-greg { letter-sp
     font-weight: 200;
     line-height: 1;
     font-variant-numeric: tabular-nums;
-    background: linear-gradient(180deg, #fff6dc, var(--accent));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 1.6vmin color-mix(in srgb, var(--accent) 35%, transparent));
+    color: var(--accent);
 }
 #display-root[data-style="gilded"] .blk-countdown .cd-at { color: var(--text-dim); font-size: calc(var(--fs, 1) * 1.6vmin); letter-spacing: 0.08em; }
 
@@ -340,6 +327,7 @@ html[dir="rtl"] #display-root[data-style="gilded"] .blk-date .d-greg { letter-sp
 /* הפס בגובה הקובייה, והטקסט במרכזו (display.js מדליק אותו עם display: block) */
 #display-root[data-style="gilded"] .announcements-container[style*="block"] { display: flex !important; align-items: center; }
 #display-root[data-style="gilded"] #announcements-ticker { flex: 0 0 auto; }
+#display-root[data-style="gilded"] .announcements-container.fits { justify-content: center; }
 #display-root[data-style="gilded"] .announcements-container {
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 9%, transparent) 20%, color-mix(in srgb, var(--accent) 9%, transparent) 80%, transparent);
     border: 0;

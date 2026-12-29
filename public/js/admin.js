@@ -1994,8 +1994,60 @@
     });
   }
 
+  // ---------- הנץ הנראה (horizon.js) ----------
+  // נמדד פעם אחת לכל מיקום, כשהגבאי מציג אותו או קובע לפיו תפילה. שינוי מיקום או ניכוי
+  // פוסל את המדידה, ו-saveAll מודד שוב לפני השמירה.
+  let _hzBusy = null, _hzError = false;
+  const horizonNeeded = () => !!state.data.config.displayedZmanim?.sunriseVisible
+    || JSON.stringify([state.data.rooms, state.data.specialTimes, state.data.shiurim]).includes('"base":"sunriseVisible"');
+  const horizonMissing = () => horizonNeeded() && !SB_HORIZON.ready(state.data.config.location);
+  async function ensureHorizon() {
+    while (horizonMissing()) {
+      if (!_hzBusy) {
+        const at = { ...state.data.config.location };
+        _hzError = false;
+        _hzBusy = SB_HORIZON.measure(at, isIsraelLoc(at)).then((h) => {
+          const loc = state.data.config.location;
+          loc.horizon = h;
+          if (SB_HORIZON.ready(loc)) markDirty();
+          else delete loc.horizon;   // המיקום הוחלף באמצע — הסיבוב הבא מודד את החדש
+        }).catch(() => { _hzError = true; }).finally(() => { _hzBusy = null; });
+        renderVisibleSun();
+      }
+      await _hzBusy;
+      if (_hzError) break;
+    }
+    renderZmanim();
+  }
+  function renderVisibleSun() {
+    const box = qs('#zm-visible');
+    if (!box) return;
+    box.hidden = !horizonNeeded();
+    const loc = state.data.config.location, near = qs('#zm-near'), h = loc.horizon;
+    if (document.activeElement !== near) near.value = loc.visibleNear || '';
+    const ok = SB_HORIZON.ready(loc);
+    near.placeholder = ok ? String(h.near) : '';
+    const msg = qs('#zm-visible-status');
+    msg.className = `small${_hzError && !ok ? ' bad' : ''}`;
+    msg.textContent = _hzBusy ? 'מודד את ההרים סביב בית הכנסת… פעם אחת לכל מיקום, עד דקה או שתיים.'
+      : ok ? isEn() ? `Measured. Mountains within ${h.near} km are deducted.`
+        : (h.place ? `נמדד. ניכוי ${h.near} ק״מ, כמנהג ${h.place}.` : `נמדד. ניכוי ${h.near} ק״מ.`)
+      : _hzError ? 'המדידה נכשלה, והנץ הנראה לא יוצג. בדקו את החיבור לאינטרנט, ולחצו "שמירה ופרסום" כדי לנסות שוב.'
+      : 'האופק יימדד בשמירה.';
+  }
+  function bindVisibleSun() {
+    qs('#zm-near')?.addEventListener('change', (e) => {
+      const n = Math.round(Number(e.target.value));
+      if (n >= 1 && n <= 100) state.data.config.location.visibleNear = n;
+      else { delete state.data.config.location.visibleNear; e.target.value = ''; }
+      markDirty();
+      ensureHorizon();
+    });
+  }
+
   function renderZmanim() {
     renderZmanimMethod();
+    renderVisibleSun();
     const grid = qs('#zmanim-grid');
     grid.innerHTML = '';
     const displayed = state.data.config.displayedZmanim || {};
@@ -2008,6 +2060,7 @@
       cb.addEventListener('change', () => {
         state.data.config.displayedZmanim[key] = cb.checked;
         markDirty();
+        if (key === 'sunriseVisible') ensureHorizon();
       });
       const ov = el('input', { type: 'text', placeholder: defaults[key] || 'HH:MM', maxlength: '5' });
       ov.value = overrides[key] || '';
@@ -2037,7 +2090,7 @@
 
   //   show:'time' (ברירת מחדל) מציג את השעה המחושבת; show:'text' מציג "45 דק׳ לפני הנץ החמה"
   const ZMAN_BASES = [
-    ['alotHaShachar', 'עלות השחר'], ['misheyakir', 'משיכיר'], ['sunrise', 'הנץ החמה'],
+    ['alotHaShachar', 'עלות השחר'], ['misheyakir', 'משיכיר'], ['sunrise', 'הנץ החמה'], ['sunriseVisible', 'הנץ הנראה'],
     ['sofZmanShmaMGA', 'סו״ז ק״ש (מג״א)'], ['sofZmanShma', 'סו״ז ק״ש (גר״א)'],
     ['sofZmanTfillaMGA', 'סו״ז תפילה (מג״א)'], ['sofZmanTfilla', 'סו״ז תפילה (גר״א)'],
     ['chatzot', 'חצות היום'], ['minchaGedola', 'מנחה גדולה'], ['minchaKetana', 'מנחה קטנה'],
@@ -2113,7 +2166,7 @@
       const base = el('select', {});
       for (const [k, label] of ZMAN_BASES) base.appendChild(el('option', { value: k }, label));
       base.value = entry.base || 'sunset';
-      base.addEventListener('change', () => { entry.base = base.value; refresh(); });
+      base.addEventListener('change', () => { entry.base = base.value; refresh(); if (entry.base === 'sunriseVisible') ensureHorizon(); });
       out.push(base);
 
       const round = el('select', {});
@@ -2741,7 +2794,7 @@
   // ---------- Save ----------
   // שמירה ישירה למסד. הפרסום מיידי — הצג מזהה גרסה חדשה תוך דקות ומתרענן לבד.
   async function saveAll() {
-    if (!state.dirty) { status('אין שינויים לשמור'); return; }
+    if (!state.dirty && !horizonMissing()) { status('אין שינויים לשמור'); return; }
 
     const btn = qs('#save-all-btn');
     btn.disabled = true;
@@ -2762,12 +2815,18 @@
     ];
 
     try {
+      if (horizonMissing()) {
+        btn.textContent = 'מודד את האופק...';
+        await ensureHorizon();
+        btn.textContent = 'שומר...';
+      }
       for (const [section, data] of sections) {
         await Api.saveSection(section, data);
       }
       markClean();
       renderHome();
-      status('נשמר ופורסם ✓', 'success');
+      if (horizonMissing()) status('נשמר, אבל מדידת הנץ הנראה נכשלה והוא לא יוצג', 'error');
+      else status('נשמר ופורסם ✓', 'success');
       const when = new Date().toLocaleString('he-IL');
       qs('#last-save-status').textContent = state.me?.demo
         ? 'נשמר בדפדפן הזה בלבד: הצג של ההדגמה יתעדכן כאן, ואצל אחרים הלוח לא משתנה.'
@@ -2792,7 +2851,7 @@
 
   // ---------- Zmanim calendar CSV ----------
   const ZMANIM_CSV_KEYS = [
-    'alotHaShachar','misheyakir','sunrise',
+    'alotHaShachar','misheyakir','sunrise','sunriseVisible',
     'sofZmanShmaMGA','sofZmanShma',
     'sofZmanTfillaMGA','sofZmanTfilla',
     'chatzot','minchaGedola','minchaKetana','plagHaMincha',
@@ -3840,6 +3899,7 @@
 
     bindGeneral();
     bindZmanimMethod();
+    bindVisibleSun();
     bindDesign();
     bindFeatures();
     setupWizard();
