@@ -377,6 +377,15 @@ window.SB_PRESETS = (() => {
     { type: 'countdown',     name: 'התפילה הבאה',     desc: 'ספירה לאחור למניין הקרוב' },
   ];
 
+  // גופן לקובייה בודדת (block.fonts) — גובר על הבחירה לפי חלקים. title/times מוצעים רק
+  // בקוביות שיש בהן כותרת או שעות. אילו אלמנטים — ב-css/board.css, תחת data-bf-<id>.
+  const BLOCK_FONTS = [
+    { id: 'all',   name: 'גופן הקובייה' },
+    { id: 'title', name: 'גופן הכותרת', types: ['header', 'zmanim', 'tefillot', 'memorial', 'shabbat', 'today', 'learning', 'dedications', 'shiurim', 'text', 'omer', 'weather', 'countdown'] },
+    { id: 'times', name: 'גופן השעות',  types: ['header', 'zmanim', 'tefillot', 'shabbat', 'shiurim', 'countdown'] },
+  ];
+  const blockFonts = (type) => ['media', 'logo'].includes(type) ? [] : BLOCK_FONTS.filter(p => !p.types || p.types.includes(type));
+
   // ---------- לימוד יומי (hebcal/learning) ----------
   const LEARNING = [
     { id: 'dafyomi',            name: 'דף היומי' },
@@ -521,5 +530,5 @@ window.SB_PRESETS = (() => {
     { id: 'shabbat',     name: 'שבת' },
   ];
 
-  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
+  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
 })();

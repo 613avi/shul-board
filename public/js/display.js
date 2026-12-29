@@ -1385,11 +1385,6 @@
       // גופנים שלא נטענים מראש עם הדף (display.html) — רק למי שבחר בהם
       if (d.font === 'elegant' || d.style === 'gilded') ensureFont('elegant', 'family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@200;300;400;500;600');
       const P = window.SB_PRESETS;
-      const useFont = (id) => {
-        const f = P?.byId(P.FONTS, id);
-        if (f?.load) ensureFont(f.id, f.load);
-        return f;
-      };
       // ל"אלגנטי" יש כללים משלו (gilded.css); כל שאר הגופנים הנטענים — דרך --font-main
       const main = useFont(d.font);
       const webfont = !!main?.load && main.id !== 'elegant';
@@ -1496,6 +1491,14 @@
     link.id = id; link.rel = 'stylesheet';
     link.href = `https://fonts.googleapis.com/css2?${query}&display=swap`;
     document.head.appendChild(link);
+  }
+
+  // גופן מהקטלוג לפי מזהה, כולל טעינה אם הוא לא נטען עם הדף
+  function useFont(id) {
+    const P = window.SB_PRESETS;
+    const f = P?.byId(P.FONTS, id);
+    if (f?.load) ensureFont(f.id, f.load);
+    return f;
   }
 
   // לוח שעון אנלוגי: classic (שנתות), numbers, roman, hebrew (אותיות), minimal, modern (נקודות)
@@ -2102,6 +2105,13 @@
 
       if (typeof block.opacity === 'number') wrap.style.opacity = String(block.opacity);
       if (block.floating) { wrap.style.zIndex = '5'; wrap.style.pointerEvents = 'none'; }
+
+      for (const part of window.SB_PRESETS?.blockFonts(block.type) || []) {
+        const f = useFont(block.fonts?.[part.id]);
+        if (!f) continue;
+        wrap.setAttribute(`data-bf-${part.id}`, '');
+        wrap.style.setProperty(`--bf-${part.id}`, f.sample);
+      }
 
       wrap._block = block;
       _stage.appendChild(wrap);

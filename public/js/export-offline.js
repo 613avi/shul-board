@@ -123,7 +123,9 @@ window.SB_OFFLINE = (() => {
     }
     // וכך גם שאר גופני הקטלוג שנטענים לפי דרישה — מוטמעים רק הגופנים שנבחרו
     const P = window.SB_PRESETS, chosenDesign = bundle.data?.config?.design || {};
-    for (const id of new Set([chosenDesign.font, ...Object.values(chosenDesign.fonts || {})])) {
+    const blockFonts = (bundle.data?.screens?.screens || [])
+      .flatMap(sc => (sc.blocks || []).flatMap(b => Object.values(b.fonts || {})));
+    for (const id of new Set([chosenDesign.font, ...Object.values(chosenDesign.fonts || {}), ...blockFonts])) {
       const f = P?.byId(P.FONTS, id);
       if (fontsUrl && f?.load && f.id !== 'elegant') fontsUrl = fontsUrl.replace('&display=swap', `&${f.load}&display=swap`);
     }
