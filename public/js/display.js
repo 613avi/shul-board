@@ -738,12 +738,12 @@
     { key: 'chatzotNight',     label: 'חצות הלילה' },
   ].map(d => ({ ...d, fn: P.ZMAN_CALC.FNS[d.key] }));
 
-  function computeZmanim() {
-    const day = dayZmanim(now());
+  function computeZmanim(date = now()) {
+    const day = dayZmanim(date);
     const z = day.z;
     const globalOv = state.config.zmanimOverrides || {};
-    const todayStr = localDateStr();
-    const perDateOv = (state.zmanimCalendar && state.zmanimCalendar[todayStr]) || {};
+    const dateStr = localDateStr(date);
+    const perDateOv = (state.zmanimCalendar && state.zmanimCalendar[dateStr]) || {};
     const out = {};
     const isTime = (v) => typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v.trim());
     const padTime = (v) => {
@@ -926,14 +926,15 @@
   //   { type:'relative', base:'sunset', offset:-20, round:5, days:[...] }
   // days ריק או חסר = כל הימים. 0=ראשון … 6=שבת.
 
-  let _zmCache = null, _zmCacheKey = '';
+  let _zmCache = null, _zmCacheKey = '';   // תאריך → זמנים; מתרוקן כשהיום מתחלף
 
-  function zmanimToday() {
-    const key = localDateStr();
-    if (!_zmCache || _zmCacheKey !== key) {
-      try { _zmCache = computeZmanim(); _zmCacheKey = key; } catch { return {}; }
+  function zmanimOn(date = now()) {
+    const today = localDateStr(), key = localDateStr(date);
+    if (!_zmCache || _zmCacheKey !== today) { _zmCache = {}; _zmCacheKey = today; }
+    if (!_zmCache[key]) {
+      try { _zmCache[key] = computeZmanim(date); } catch { return {}; }
     }
-    return _zmCache;
+    return _zmCache[key];
   }
 
   function parseHM(str) {
@@ -957,14 +958,14 @@
   );
 
   // הזמן הבסיסי של רשומה יחסית. הדלקת נרות וצאת השבת מגיעות מהקשר השבת,
-  // כל השאר מזמני היום (כולל דריסות של הגבאי).
-  function baseTimeOf(base, ctx) {
+  // כל השאר מזמני היום שבו הרשומה חלה (כולל דריסות של הגבאי). בלי date — היום.
+  function baseTimeOf(base, ctx, date) {
     if (base === 'candle' || base === 'havdalah') {
       const c = ctx || computeShabbatContext();
       const d = base === 'candle' ? c.candle : c.havdalah;
       return d instanceof Date && !isNaN(d) ? parseHM(fmtTime(d)) : null;
     }
-    return parseHM(zmanimToday()[base]?.time);
+    return parseHM(zmanimOn(date)[base]?.time);
   }
 
   // הטקסט הגולמי של רשומה יחסית: "45 דק׳ לפני הנץ החמה", "שעה אחרי צאת השבת"
@@ -977,7 +978,7 @@
     return `${amount} ${off < 0 ? 'לפני' : 'אחרי'} ${label}`;
   }
 
-  function resolveTimeEntry(entry, dow, ctx) {
+  function resolveTimeEntry(entry, dow, ctx, date) {
     if (entry == null) return null;
     if (typeof entry === 'string') return entry.trim() ? { time: entry.trim() } : null;
     if (typeof entry !== 'object') return null;
@@ -985,7 +986,7 @@
     if (Array.isArray(entry.days) && entry.days.length && !entry.days.includes(dow)) return null;
 
     if (entry.type === 'relative') {
-      const d = baseTimeOf(entry.base, ctx);
+      const d = baseTimeOf(entry.base, ctx, date);
       if (!d) return null;
       const shifted = roundToNearest(addMinutes(d, Number(entry.offset) || 0), Number(entry.round) || 0);
       const out = { time: fmtTime(shifted), relative: true };
@@ -998,7 +999,7 @@
 
   function pushEntries(rows, list, group, dow, ctx, extra) {
     for (const entry of (list || [])) {
-      const r = resolveTimeEntry(entry, dow, ctx);
+      const r = resolveTimeEntry(entry, dow, ctx, extra?.date);
       if (r) rows.push({ group, time: r.time, relative: r.relative, label: r.label, ...extra });
     }
   }
@@ -1029,7 +1030,8 @@
     // השבת, אבל "התפילה הבאה" והעמעום של מה שעבר נוגעים רק לתפילות של היום.
     // לכן תפילות השבת נבדקות מול יום שבת (6) ולא מול היום: רשומה שסומנה "שבת" בלבד
     // הייתה נעלמת מהלוח בשישי.
-    const FRI = { day: 5 }, SAT = { day: 6 };
+    // date: "לפני השקיעה" מחושב לפי השקיעה של יום התפילה, לא של היום.
+    const FRI = { day: 5, date: ctx.friday }, SAT = { day: 6, date: ctx.saturday };
     pushEntries(rows, room.shabbat.kabbalat,            T('display.prayer.kabbalat',       'קבלת שבת'),     dow, ctx, FRI);
     pushEntries(rows, room.shabbat.arvitLeil,           T('display.prayer.arvitLeil',      'ערבית ליל שבת'), dow, ctx, FRI);
     pushEntries(rows, room.shabbat.minchaErevOffsets,   T('display.prayer.minchaErev',     'מנחה ערב שבת'), dow, ctx, FRI);
@@ -1602,7 +1604,7 @@
           const found = [];
           for (const room of state.rooms) {
             for (const e of (room.shabbat[key] || [])) {
-              const r = resolveTimeEntry(e, dow, ctx);
+              const r = resolveTimeEntry(e, dow, ctx, dow === 5 ? ctx.friday : ctx.saturday);
               if (!r) continue;
               perRoom.add(room);
               found.push({ label, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
@@ -1710,12 +1712,12 @@
       const ctx = (dow === 5 || dow === 6) ? computeShabbatContext() : null;
       // לשיעור מותר להיקבע גם יחסית ("רבע שעה לפני מנחה"), ולכן הוא עובר דרך
       // אותו פותר של זמני התפילה. המיון תמיד לפי השעה המחושבת.
-      const list = (dayIdx) => state.shiurim
+      const list = (dayIdx, date) => state.shiurim
         .filter(s => s && s.title)
         .map(s => {
           // בוררי הימים של השיעור הם בדיוק days של רשומת זמן, ולכן s עובר כמו שהוא
           if (Array.isArray(s.days) && s.days.length && !s.days.includes(dayIdx)) return null;
-          const r = resolveTimeEntry(s, dayIdx, ctx);
+          const r = resolveTimeEntry(s, dayIdx, ctx, date);
           // שיעור בלי שעה עדיין מוצג, כפי שהיה קודם — רק בלי שעה לצדו
           if (!r) return s.type === 'relative' ? null : { ...s, time: '', shown: '' };
           return { ...s, time: r.time, shown: r.label || showT(r.time) };
@@ -1724,7 +1726,8 @@
         .sort((a, b) => parseTime(a.time) - parseTime(b.time));
       const row = (s) => `<div class="sr-row"><span class="sr-time">${escapeText(s.shown || '')}</span><span class="sr-title">${escapeText(s.title)}</span>
         ${(s.lecturer || s.place) ? `<span class="sr-meta">${[s.lecturer, s.place].filter(Boolean).map(escapeText).join(' · ')}</span>` : ''}</div>`;
-      const today = list(dow), tomorrow = list((dow + 1) % 7);
+      const nextDay = new Date(now); nextDay.setDate(now.getDate() + 1);
+      const today = list(dow), tomorrow = list((dow + 1) % 7, nextDay);
       let html = '';
       if (today.length) html += `<div class="sr-day">${escapeText(T('display.shiurim.today', 'היום'))}</div>` + today.map(row).join('');
       if (tomorrow.length && (block.h >= 5 || !today.length)) html += `<div class="sr-day">${escapeText(T('display.shiurim.tomorrow', 'מחר'))}</div>` + tomorrow.map(row).join('');
