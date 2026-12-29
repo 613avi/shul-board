@@ -272,6 +272,7 @@ body[data-screens] #display-root {
 .blk-shabbat .sh-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1vmin;
     padding: 0.6vmin 0; border-bottom: 1px solid var(--border); font-size: calc(var(--fs, 1) * clamp(1rem, 1.5vw, 1.7rem)); }
 .blk-shabbat .sh-row:last-child { border-bottom: 0; }
+.blk-shabbat .sh-room { font-size: 0.72em; font-weight: 400; opacity: 0.75; margin-inline-start: 0.3em; }
 .blk-shabbat .sh-row b { color: var(--accent); direction: ltr; font-variant-numeric: tabular-nums; }
 .blk-shabbat .sh-parasha { text-align: center; color: var(--accent-2); font-weight: 700; margin-bottom: 0.6vmin;
     font-size: calc(var(--fs, 1) * clamp(1.1rem, 1.7vw, 2rem)); }

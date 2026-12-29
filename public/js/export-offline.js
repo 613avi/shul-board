@@ -121,6 +121,12 @@ window.SB_OFFLINE = (() => {
     if (fontsUrl && !/family=Cormorant/.test(fontsUrl)) {
       fontsUrl = fontsUrl.replace('&display=swap', '&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@200;300;400;500;600&display=swap');
     }
+    // וכך גם שאר גופני הקטלוג שנטענים לפי דרישה — מוטמעים רק הגופנים שנבחרו
+    const P = window.SB_PRESETS, chosenDesign = bundle.data?.config?.design || {};
+    for (const id of new Set([chosenDesign.font, ...Object.values(chosenDesign.fonts || {})])) {
+      const f = P?.byId(P.FONTS, id);
+      if (fontsUrl && f?.load && f.id !== 'elegant') fontsUrl = fontsUrl.replace('&display=swap', `&${f.load}&display=swap`);
+    }
     const fontCss = fontsUrl ? await inlineFonts(fontsUrl, onStep) : '';
 
     const media = {};
