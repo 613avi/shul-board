@@ -85,6 +85,7 @@ body { min-height: 100vh; }
     color: var(--text);
 }
 #current-seconds {
+    min-width: 2ch; text-align: left;
     font-size: calc(var(--fs, 1) * clamp(1.5rem, 2.5vw, 2.5rem));
     font-weight: 600;
     color: var(--text-dim);
@@ -1299,6 +1300,9 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
 #display-root#display-root#display-root .screen-block[data-bf-all] :not(.face-seven *) { font-family: var(--bf-all) !important; }
 #display-root#display-root#display-root .screen-block.screen-block[data-bf-title] :is(h1, h2, h3, .sh-parasha, .cd-name, .tx-title) { font-family: var(--bf-title) !important; }
 #display-root#display-root#display-root .screen-block.screen-block[data-bf-times] :is(.clock, .clock *, .ptime, .ptime *, .zmanim-card td:last-child, .sh-table td:last-child, .sh-row b, .shabbat-shared b, .sr-time, .cd-time, .cd-at) { font-family: var(--bf-times) !important; }
+/* גופן בעובי אחד (פוארה, אנטון) — בלי הדגשה מלאכותית שמורחת את הספרות */
+#display-root[data-font-clock] :is(.clock, .blk-clock),
+#display-root .screen-block[data-bf-all] .blk-clock, #display-root .screen-block[data-bf-times] :is(.clock, .cd-time) { font-synthesis-weight: none; }
 
 /* ===== פריסה: עמודה אחת ===== */
 #display-root[data-layout="stacked"] .display-main {

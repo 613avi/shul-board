@@ -1006,26 +1006,27 @@
 
   // תפילות בשם חופשי — נבדקות בכל יום לפי הימים שבכל רשומה. השם הוא תוכן של
   // הגבאי ולכן לא מתורגם, ומוצג אחרי התפילות הקבועות בסדר שבו הוגדרו.
-  function pushCustom(rows, room, dow, ctx) {
+  function pushCustom(rows, room, dow, ctx, date) {
     (room.custom || []).forEach((cp, i) => {
       const name = String(cp.name || '').trim();
-      if (name) pushEntries(rows, cp.entries, name, dow, ctx, { order: 100 + i, day: dow });
+      if (name) pushEntries(rows, cp.entries, name, dow, ctx, { order: 100 + i, day: dow, date });
     });
   }
 
-  function buildWeekdayRows(room) {
+  // date — היום שלו בונים את הרשימה; מלבד "התפילה הבאה" (שחרית של מחר) זה תמיד היום
+  function buildWeekdayRows(room, date = now()) {
     const rows = [];
-    const dow = now().getDay();
-    pushEntries(rows, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow);
-    pushEntries(rows, room.weekday.mincha,    T('display.prayer.mincha',    'מנחה'),   dow);
-    pushEntries(rows, room.weekday.arvit,     T('display.prayer.arvit',     'ערבית'),  dow);
-    pushCustom(rows, room, dow);
+    const dow = date.getDay();
+    pushEntries(rows, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow, null, { date });
+    pushEntries(rows, room.weekday.mincha,    T('display.prayer.mincha',    'מנחה'),   dow, null, { date });
+    pushEntries(rows, room.weekday.arvit,     T('display.prayer.arvit',     'ערבית'),  dow, null, { date });
+    pushCustom(rows, room, dow, null, date);
     return rows;
   }
 
-  function buildShabbatRows(room, ctx) {
+  function buildShabbatRows(room, ctx, date = now()) {
     const rows = [];
-    const dow = now().getDay();
+    const dow = date.getDay();
     // day: היום שבו התפילה מתקיימת (5 שישי, 6 שבת). בשישי הלוח מציג גם את תפילות
     // השבת, אבל "התפילה הבאה" והעמעום של מה שעבר נוגעים רק לתפילות של היום.
     // לכן תפילות השבת נבדקות מול יום שבת (6) ולא מול היום: רשומה שסומנה "שבת" בלבד
@@ -1038,7 +1039,7 @@
     pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    6, ctx, SAT);
     pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     6, ctx, SAT);
     pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  6, ctx, SAT);
-    pushCustom(rows, room, dow, ctx);
+    pushCustom(rows, room, dow, ctx, date);
     return rows;
   }
 
@@ -1051,10 +1052,11 @@
     return ev.date === gregTodayStr;
   }
 
-  function applySpecialEventsToRoom(rows, room) {
-    const hdate = getEffectiveHDate();
-    const gregToday = localDateStr();
-    const dow = now().getDay();
+  // date — רק כשבונים יום אחר; בלעדיו היום, עם התאריך העברי שמתחלף בשקיעה
+  function applySpecialEventsToRoom(rows, room, date) {
+    const hdate = date ? new HDate(date) : getEffectiveHDate();
+    const gregToday = localDateStr(date);
+    const dow = (date || now()).getDay();
     // זמני החג נפתרים באותו מנגנון של חדרי התפילה, ולכן "20 דק׳ לפני השקיעה"
     // עובד גם כאן. ההקשר של שבת נדרש רק לבסיסים של הדלקת נרות/צאת השבת.
     const ctx = (dow === 5 || dow === 6) ? computeShabbatContext() : null;
@@ -1064,7 +1066,7 @@
         if (!t || !t.label) continue;
         if (t.roomId && t.roomId !== '*' && t.roomId !== room.id) continue;
         // באירוע יש תאריך אחד, ולכן בוררי הימים של הרשומה לא רלוונטיים כאן
-        const r = resolveTimeEntry(t.days ? { ...t, days: [] } : t, dow, ctx);
+        const r = resolveTimeEntry(t.days ? { ...t, days: [] } : t, dow, ctx, date);
         if (!r) continue;
         const matches = rows.filter(x => x.group === t.label);
         if (matches.length) {
@@ -1191,23 +1193,24 @@
     updateAutoScroll(qs('.tefillot-card'));
   }
 
-  // כל המניינים של היום, שטוחים — לחישוב "התפילה הבאה"
-  function allMinyansToday() {
-    const now = new Date(Date.now() + tzShift());
-    const dow = now.getDay();
+  // כל המניינים של היום (או של date), שטוחים — לחישוב "התפילה הבאה".
+  // הקשר השבת מחושב מהיום, ולכן date יכול להיות היום או מחר בלבד.
+  function allMinyansOn(date) {
+    const day = date || now();
+    const dow = day.getDay();
     const shabbat = dow === 6 || dow === 5;
     const ctx = shabbat ? computeShabbatContext() : null;
     const out = [];
     for (const room of state.rooms) {
       // בשישי ובשבת רק התפילות של היום עצמו (לא שחרית שבת בשישי, ולא קבלת שבת בשבת).
       // שחרית של יום שישי היא שחרית של חול, ולכן היא נכנסת כאן אף שבלוח מוצגות תפילות שבת.
-      let raw = shabbat ? buildShabbatRows(room, ctx).filter(r => r.day == null || r.day === dow) : buildWeekdayRows(room);
+      let raw = shabbat ? buildShabbatRows(room, ctx, day).filter(r => r.day == null || r.day === dow) : buildWeekdayRows(room, day);
       if (dow === 5) {
         const fridayShacharit = [];
-        pushEntries(fridayShacharit, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow);
+        pushEntries(fridayShacharit, room.weekday.shacharit, T('display.prayer.shacharit', 'שחרית'), dow, ctx, { date: day });
         raw = fridayShacharit.concat(raw);
       }
-      applySpecialEventsToRoom(raw, room);
+      applySpecialEventsToRoom(raw, room, date);
       for (const r of raw) if (!isNaN(parseTime(r.time))) out.push({ ...r, roomName: room.name });
     }
     return out.sort((a, b) => parseTime(a.time) - parseTime(b.time));
@@ -1216,9 +1219,21 @@
   function nextMinyan() {
     const now = new Date(Date.now() + tzShift());
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    const m = allMinyansToday().find(r => parseTime(r.time) >= nowMin);
+    const m = allMinyansOn().find(r => parseTime(r.time) >= nowMin);
     if (!m) return null;
     return m;
+  }
+
+  // אחרי התפילה האחרונה של היום: שחרית הראשונה של מחר (ואם לא הוגדרה — התפילה
+  // הראשונה). רק לקוביית הספירה לאחור; הלוח ממשיך להדגיש תפילות של היום בלבד.
+  function firstMinyanTomorrow() {
+    const date = now();
+    date.setDate(date.getDate() + 1);
+    date.setHours(12, 0, 0, 0);
+    const all = allMinyansOn(date);
+    const names = [T('display.prayer.shacharit', 'שחרית'), T('display.prayer.shacharitShab', 'שחרית שבת')];
+    const m = all.find(r => names.includes(r.group)) || all[0];
+    return m ? { ...m, tomorrow: true } : null;
   }
 
   // "בעוד X דק׳" — אותן דקות שמראה שעון הספירה לאחור (מעוגל למטה, לפי השניות).
@@ -1787,8 +1802,13 @@
       const { card, body } = mkCard('countdown', cardTitle(block, ''));
       body.innerHTML = '<div class="cd-label"></div><div class="cd-name"></div><div class="cd-time"></div><div class="cd-at"></div>';
       wrap.appendChild(card);
-      fitFont(body.querySelector('.cd-time'), wrap, 0.22, 0.4);
+      const time = body.querySelector('.cd-time');
+      fitFont(time, wrap, 0.22, 0.4);
       tickClocks();
+      // גופן רחב עם שעות ("1:38:59") — מכווצים עד שנכנס ברוחב
+      const range = document.createRange(); range.selectNodeContents(time);
+      const width = range.getBoundingClientRect().width, avail = wrap.clientWidth * 0.88;
+      if (avail && width > avail) time.style.fontSize = `${Math.max(12, parseFloat(time.style.fontSize) * avail / width)}px`;
     },
   };
 
@@ -1825,17 +1845,22 @@
     });
     const cds = document.querySelectorAll('.blk-countdown');
     if (cds.length) {
-      const next = nextMinyan();
+      const next = nextMinyan() || firstMinyanTomorrow();
       cds.forEach(c => {
         const label = c.querySelector('.cd-label'), name = c.querySelector('.cd-name'), time = c.querySelector('.cd-time'), at = c.querySelector('.cd-at');
         if (!next) { label.textContent = T('display.countdown.next', 'התפילה הבאה'); name.textContent = T('display.countdown.none', 'אין עוד תפילות היום'); time.textContent = ''; at.textContent = ''; return; }
         const target = parseHM(next.time);
+        if (next.tomorrow) target.setDate(target.getDate() + 1);
         const diff = Math.max(0, Math.floor((target - now) / 1000));
         const hh = Math.floor(diff / 3600), mm = Math.floor((diff % 3600) / 60), sec = diff % 60;
         label.textContent = T('display.countdown.next', 'התפילה הבאה');
         name.textContent = `${next.group}${state.rooms.length > 1 ? ' · ' + next.roomName : ''}`;
-        time.textContent = hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-        at.textContent = T('display.countdown.at', `בשעה ${showT(next.time)}`, { time: showT(next.time) });
+        const left = hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        // תא ברוחב קבוע לכל ספרה — בגופן שבו "1" צר, השעון היה זז כל שנייה
+        if (time.textContent !== left) time.innerHTML = left.replace(/\d/g, '<i>$&</i>');
+        at.textContent = next.tomorrow
+          ? T('display.countdown.atTomorrow', `מחר בשעה ${showT(next.time)}`, { time: showT(next.time) })
+          : T('display.countdown.at', `בשעה ${showT(next.time)}`, { time: showT(next.time) });
       });
     }
     checkSleep(now);

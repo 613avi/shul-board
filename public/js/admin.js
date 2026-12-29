@@ -905,7 +905,7 @@
       row.appendChild(b);
     }
   }
-  function renderFontRow(sel, after, list = P.FONTS) {
+  function renderFontRow(sel, after, list = P.FONTS.filter(f => !f.digits)) {
     const fr = qs(sel);
     if (!fr) return;
     const d = design();
@@ -931,14 +931,25 @@
   }
 
   // רשימת כל הגופנים, כל אחד בגופן שלו; none — הטקסט של "בלי בחירה"
-  function fontSelect(none, value, onPick) {
+  // digits — גם גופני הספרות (לשעון ולשעות), בקבוצה משלהם ועם דוגמה, כי אין בהם עברית
+  function fontSelect(none, value, onPick, digits) {
     loadFontCatalog();
     const select = el('select', { onchange: (e) => onPick(e.target.value) }, el('option', { value: '' }, none));
     for (const f of P.FONTS) {
       if (f.id === 'classic') continue;   // צירוף של שני גופנים, לא גופן אחד
+      if (f.digits) continue;
       const o = el('option', { value: f.id }, f.name);
       o.style.fontFamily = f.sample;
       select.appendChild(o);
+    }
+    if (digits) {
+      const group = el('optgroup', { label: 'גופני ספרות לשעון' });
+      for (const f of P.FONTS.filter(x => x.digits)) {
+        const o = el('option', { value: f.id }, `${f.name} · 12:47`);
+        o.style.fontFamily = f.sample;
+        group.appendChild(o);
+      }
+      select.appendChild(group);
     }
     select.value = P.byId(P.FONTS, value) ? value : '';
     return select;
@@ -953,7 +964,7 @@
     for (const part of P.FONT_PARTS) {
       const id = `d-font-${part.id}`;
       const select = fontSelect(part.parent ? 'כמו טקסט והודעות' : 'כמו הגופן הכללי', fonts[part.id],
-        (v) => tune(x => { x.fonts = { ...x.fonts, [part.id]: v }; }));
+        (v) => tune(x => { x.fonts = { ...x.fonts, [part.id]: v }; }), P.digitFontsOk(part.id));
       select.id = id;
       const sample = el('span', { class: 'font-sample' }, part.sample);
       const chosen = P.byId(P.FONTS, fonts[part.id] || fonts[part.parent] || design().font);
@@ -1462,7 +1473,7 @@
     renderPresetGrid('#wz-presets', (p) => { applyPreset(p); wzFillLook(); });
     renderCommunity('#wz-community');
     renderThemeRow('#wz-themes', wzFillLook);
-    renderFontRow('#wz-fonts', wzFillLook, P.FONTS.filter(f => !f.more || f.id === design().font));
+    renderFontRow('#wz-fonts', wzFillLook, P.FONTS.filter(f => (!f.more && !f.digits) || f.id === design().font));
 
     const themeAccent = (P.byId(P.THEMES, d.theme) || P.THEMES[0]).swatch.accent;
     qs('#wz-accent').value = d.accent || themeAccent;
@@ -3335,7 +3346,7 @@
         if (v) fonts[part.id] = v; else delete fonts[part.id];
         if (Object.keys(fonts).length) block.fonts = fonts; else delete block.fonts;
         markDirty(); pushScreensPreview();
-      });
+      }, P.digitFontsOk(part.id, block.type));
       box.appendChild(el('label', { class: 'sc-prop' }, part.name, f));
     }
 

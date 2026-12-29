@@ -89,6 +89,25 @@ window.SB_PRESETS = (() => {
     { id: 'gveret', name: 'גברת לוין', desc: 'כתב יד עברי מחובר', sample: "'Gveret Levin', cursive", load: 'family=Gveret+Levin', more: true },
     { id: 'solitreo', name: 'סוליטראו', desc: 'כתב יד ספרדי מסורתי', sample: "'Solitreo', cursive", load: 'family=Solitreo', more: true },
     { id: 'rashi', name: 'כתב רש״י', desc: 'אותיות רש״י — לטקסט תורני', sample: "'Noto Rashi Hebrew', serif", load: 'family=Noto+Rashi+Hebrew:wght@400;700', more: true },
+    // digits — ספרות ולטינית בלבד. מוצעים רק לשעון ולשעות; מילה בעברית נופלת ל-Heebo
+    { id: 'bebas', name: 'בבאס', desc: 'גבוה ונקי', sample: "'Bebas Neue', 'Heebo', sans-serif", load: 'family=Bebas+Neue', more: true, digits: true },
+    { id: 'oswald', name: 'אוסוולד', desc: 'צר ועבה', sample: "'Oswald', 'Heebo', sans-serif", load: 'family=Oswald:wght@400;700', more: true, digits: true },
+    { id: 'anton', name: 'אנטון', desc: 'עבה ובולט מרחוק', sample: "'Anton', 'Heebo', sans-serif", load: 'family=Anton', more: true, digits: true },
+    { id: 'bigshoulders', name: 'כתפיים', desc: 'צר וגבוה מאוד', sample: "'Big Shoulders Display', 'Heebo', sans-serif", load: 'family=Big+Shoulders+Display:wght@400;700', more: true, digits: true },
+    { id: 'montserrat', name: 'מונסראט', desc: 'מודרני ורחב', sample: "'Montserrat', 'Heebo', sans-serif", load: 'family=Montserrat:wght@400;700', more: true, digits: true },
+    { id: 'rajdhani', name: 'ראג׳דהני', desc: 'מרובע ומודרני', sample: "'Rajdhani', 'Heebo', sans-serif", load: 'family=Rajdhani:wght@400;700', more: true, digits: true },
+    { id: 'righteous', name: 'רייצ׳ס', desc: 'עגול בסגנון רטרו', sample: "'Righteous', 'Heebo', sans-serif", load: 'family=Righteous', more: true, digits: true },
+    { id: 'poiret', name: 'פוארה', desc: 'דק ועדין מאוד', sample: "'Poiret One', 'Heebo', sans-serif", load: 'family=Poiret+One', more: true, digits: true },
+    { id: 'cinzel', name: 'סינזל', desc: 'חרוט באבן, מכובד', sample: "'Cinzel', 'Heebo', sans-serif", load: 'family=Cinzel:wght@400;700', more: true, digits: true },
+    { id: 'dmserif', name: 'סריף קלאסי', desc: 'סריף מעודן', sample: "'DM Serif Display', 'Heebo', sans-serif", load: 'family=DM+Serif+Display', more: true, digits: true },
+    { id: 'abril', name: 'אבריל', desc: 'סריף עבה ומנוגד', sample: "'Abril Fatface', 'Heebo', sans-serif", load: 'family=Abril+Fatface', more: true, digits: true },
+    { id: 'limelight', name: 'אור במה', desc: 'ארט דקו', sample: "'Limelight', 'Heebo', sans-serif", load: 'family=Limelight', more: true, digits: true },
+    { id: 'orbitron', name: 'אורביטרון', desc: 'דיגיטלי עתידני', sample: "'Orbitron', 'Heebo', sans-serif", load: 'family=Orbitron:wght@700', more: true, digits: true },
+    { id: 'oxanium', name: 'אוקסניום', desc: 'דיגיטלי מרובע', sample: "'Oxanium', 'Heebo', sans-serif", load: 'family=Oxanium:wght@400;700', more: true, digits: true },
+    { id: 'audiowide', name: 'אודיוויד', desc: 'רחב, כמו לוח מחוונים', sample: "'Audiowide', 'Heebo', sans-serif", load: 'family=Audiowide', more: true, digits: true },
+    { id: 'sharetech', name: 'טק', desc: 'דק, כמו מסך מכשיר', sample: "'Share Tech Mono', 'Heebo', sans-serif", load: 'family=Share+Tech+Mono', more: true, digits: true },
+    { id: 'vt323', name: 'מסוף', desc: 'פיקסלים, כמו מחשב ישן', sample: "'VT323', 'Heebo', sans-serif", load: 'family=VT323', more: true, digits: true },
+    { id: 'spacemono', name: 'ספייס', desc: 'רוחב אחיד, טכני', sample: "'Space Mono', 'Heebo', sans-serif", load: 'family=Space+Mono:wght@400;700', more: true, digits: true },
   ];
 
   // חלקים בצג שאפשר לתת להם גופן משלהם (config.design.fonts). ריק = הגופן הכללי.
@@ -384,6 +403,7 @@ window.SB_PRESETS = (() => {
     { id: 'title', name: 'גופן הכותרת', types: ['header', 'zmanim', 'tefillot', 'memorial', 'shabbat', 'today', 'learning', 'dedications', 'shiurim', 'text', 'omer', 'weather', 'countdown'] },
     { id: 'times', name: 'גופן השעות',  types: ['header', 'zmanim', 'tefillot', 'shabbat', 'shiurim', 'countdown'] },
   ];
+  const digitFontsOk = (partId, type) => partId === 'times' || partId === 'clock' || type === 'clock';
   const blockFonts = (type) => ['media', 'logo'].includes(type) ? [] : BLOCK_FONTS.filter(p => !p.types || p.types.includes(type));
 
   // ---------- לימוד יומי (hebcal/learning) ----------
@@ -530,5 +550,5 @@ window.SB_PRESETS = (() => {
     { id: 'shabbat',     name: 'שבת' },
   ];
 
-  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
+  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, digitFontsOk, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
 })();
