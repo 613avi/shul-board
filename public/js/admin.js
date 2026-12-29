@@ -930,6 +930,20 @@
     }));
   }
 
+  // רשימת כל הגופנים, כל אחד בגופן שלו; none — הטקסט של "בלי בחירה"
+  function fontSelect(none, value, onPick) {
+    loadFontCatalog();
+    const select = el('select', { onchange: (e) => onPick(e.target.value) }, el('option', { value: '' }, none));
+    for (const f of P.FONTS) {
+      if (f.id === 'classic') continue;   // צירוף של שני גופנים, לא גופן אחד
+      const o = el('option', { value: f.id }, f.name);
+      o.style.fontFamily = f.sample;
+      select.appendChild(o);
+    }
+    select.value = P.byId(P.FONTS, value) ? value : '';
+    return select;
+  }
+
   // גופן נפרד לכל חלק בצג (P.FONT_PARTS); "כמו הגופן הכללי" = ריק
   function renderFontParts(sel) {
     const box = qs(sel);
@@ -938,16 +952,9 @@
     box.innerHTML = '';
     for (const part of P.FONT_PARTS) {
       const id = `d-font-${part.id}`;
-      const select = el('select', {
-        id, onchange: (e) => tune(x => { x.fonts = { ...x.fonts, [part.id]: e.target.value }; }),
-      }, el('option', { value: '' }, part.parent ? 'כמו טקסט והודעות' : 'כמו הגופן הכללי'));
-      for (const f of P.FONTS) {
-        if (f.id === 'classic') continue;   // צירוף של שני גופנים, לא גופן אחד
-        const o = el('option', { value: f.id }, f.name);
-        o.style.fontFamily = f.sample;
-        select.appendChild(o);
-      }
-      select.value = fonts[part.id] || '';
+      const select = fontSelect(part.parent ? 'כמו טקסט והודעות' : 'כמו הגופן הכללי', fonts[part.id],
+        (v) => tune(x => { x.fonts = { ...x.fonts, [part.id]: v }; }));
+      select.id = id;
       const sample = el('span', { class: 'font-sample' }, part.sample);
       const chosen = P.byId(P.FONTS, fonts[part.id] || fonts[part.parent] || design().font);
       if (chosen) sample.style.fontFamily = chosen.sample;
@@ -3319,6 +3326,17 @@
         markDirty(); pushScreensPreview();
       });
       box.appendChild(el('label', { class: 'sc-prop' }, 'כותרת', t));
+    }
+
+    for (const part of P.blockFonts(block.type)) {
+      const none = part.id === 'all' ? 'לפי מראה הצג' : 'כמו שאר הקובייה';
+      const f = fontSelect(none, block.fonts?.[part.id], (v) => {
+        const fonts = { ...block.fonts };
+        if (v) fonts[part.id] = v; else delete fonts[part.id];
+        if (Object.keys(fonts).length) block.fonts = fonts; else delete block.fonts;
+        markDirty(); pushScreensPreview();
+      });
+      box.appendChild(el('label', { class: 'sc-prop' }, part.name, f));
     }
 
     if (SCROLL_BLOCKS.has(block.type)) {

@@ -17,7 +17,7 @@
 import { DEFAULTS, SECTIONS, GRID } from './_shared.js';
 
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '4.5.0';
+export const APP_VERSION = '4.6.0';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -141,6 +141,7 @@ function normalizeBlock(b) {
   const x = clamp(num(b.x, 0), 0, GRID.cols - w);
   const y = clamp(num(b.y, 0), 0, GRID.rows - h);
   const out = { ...b, id: String(b.id || `b-${b.type}`), type: b.type, x, y, w, h };
+  if (b.fonts !== undefined && !isObj(b.fonts)) delete out.fonts;
   if (typeof b.opacity === 'number') out.opacity = clamp(b.opacity, 0, 1);
   return out;
 }

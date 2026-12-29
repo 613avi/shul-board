@@ -1295,6 +1295,11 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
 #display-root#display-root[data-font-shiurim] .blk-shiurim :is(.sr-day, .sr-row, .sr-row *) { font-family: var(--font-shiurim) !important; }
 #display-root#display-root[data-font-learning] .blk-learning :is(.ln-row, .ln-row *) { font-family: var(--font-learning) !important; }
 
+/* גופן לקובייה בודדת (block.fonts, מעורך המסכים) — גובר על כל מה שלמעלה. שעון "לד" נשאר בגופן שלו. */
+#display-root#display-root#display-root .screen-block[data-bf-all] :not(.face-seven *) { font-family: var(--bf-all) !important; }
+#display-root#display-root#display-root .screen-block.screen-block[data-bf-title] :is(h1, h2, h3, .sh-parasha, .cd-name, .tx-title) { font-family: var(--bf-title) !important; }
+#display-root#display-root#display-root .screen-block.screen-block[data-bf-times] :is(.clock, .clock *, .ptime, .ptime *, .zmanim-card td:last-child, .sh-table td:last-child, .sh-row b, .shabbat-shared b, .sr-time, .cd-time, .cd-at) { font-family: var(--bf-times) !important; }
+
 /* ===== פריסה: עמודה אחת ===== */
 #display-root[data-layout="stacked"] .display-main {
     grid-template-columns: 1fr;
