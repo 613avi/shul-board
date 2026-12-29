@@ -747,7 +747,7 @@ html[data-theme="stone"], body[data-theme="stone"] {
 }
 body[data-theme="stone"].display-body {
     background:
-        linear-gradient(rgba(28, 18, 6, 0.55), rgba(28, 18, 6, 0.65)),
+        var(--stone-shade, linear-gradient(rgba(28, 18, 6, 0.55), rgba(28, 18, 6, 0.65))),
         url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><defs><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' seed='3'/><feColorMatrix values='0 0 0 0 0.83 0 0 0 0 0.72 0 0 0 0 0.52 0 0 0 0.75 0'/></filter></defs><rect width='100%25' height='100%25' fill='%23d4c196'/><rect width='100%25' height='100%25' filter='url(%23n)'/><g stroke='%23867152' stroke-width='2' opacity='0.45' fill='none'><path d='M0 100 L600 100 M0 220 L600 220 M0 320 L600 320'/><path d='M150 0 L150 100 M320 100 L320 220 M480 0 L480 100 M90 220 L90 320 M260 220 L260 320 M440 220 L440 320 M130 320 L130 400 M310 320 L310 400 M480 320 L480 400'/></g></svg>");
     background-size: cover, 600px 400px;
     background-repeat: no-repeat, repeat;

@@ -10,6 +10,17 @@ const ALLOWED = {
   'image/gif': 'image', 'image/svg+xml': 'image', 'application/pdf': 'pdf',
 };
 
+// גופנים מזוהים לפי תחילת הקובץ: הדפדפן שולח להם סוג ריק או שונה בכל מערכת
+const FONT_NAME = /\.(ttf|otf|woff2?|ttc)$/i;
+const FONT_MAGIC = {
+  '00010000': 'font/ttf', '74727565': 'font/ttf', '4f54544f': 'font/otf',
+  '774f4646': 'font/woff', '774f4632': 'font/woff2',
+};
+async function fontType(file) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return FONT_MAGIC[[...head].map(b => b.toString(16).padStart(2, '0')).join('')] || '';
+}
+
 export async function onRequestGet({ request, env }) {
   const auth = await requireAuth(request, env);
   if (auth.error) return auth.error;
@@ -36,9 +47,14 @@ export async function onRequestPost({ request, env }) {
   const file = form.get('file');
   if (!file || typeof file === 'string') return bad('לא התקבל קובץ');
 
-  const type = file.type || 'application/octet-stream';
-  const kind = ALLOWED[type];
-  if (!kind) return bad(`סוג קובץ לא נתמך: ${type}. מותר: תמונות ו-PDF`, 415);
+  let type = file.type || 'application/octet-stream';
+  let kind = ALLOWED[type];
+  if (!kind && FONT_NAME.test(file.name || '')) {
+    type = await fontType(file);
+    if (!type) return bad('זה לא קובץ גופן תקין. מתאימים: TTF, OTF, WOFF או WOFF2 (לא אוסף TTC)', 415);
+    kind = 'font';
+  }
+  if (!kind) return bad(`סוג קובץ לא נתמך: ${type}. מותר: תמונות, PDF וגופנים`, 415);
   if (file.size > MAX_FILE) {
     return bad(`הקובץ גדול מדי (${(file.size / 1048576).toFixed(1)}MB). המקסימום הוא 5MB`, 413);
   }

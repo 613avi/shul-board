@@ -514,7 +514,24 @@ window.SB_PRESETS = (() => {
   }
   const ZMAN_CALC = { ALOT72, ALOT90, FAST_END_IL, byDeg, mgaHours, FNS: ZMAN_FNS, day: zmanimDay };
 
-  const byId = (list, id) => list.find(x => x.id === id) || null;
+  const byId = (list, id) => list.find(x => x.id === id) || (list === FONTS ? uploadedFont(id) : null);
+
+  // ---------- גופן שהגבאי העלה ----------
+  // המזהה נושא את מזהה הקובץ (up-<media id>), ולכן הצג לא צריך רשימה נפרדת של גופנים.
+  // קובץ שנמחק נופל להיבו.
+  function uploadedFont(id) {
+    const m = /^up-([A-Za-z0-9-]{8,64})$/.exec(typeof id === 'string' ? id : '');
+    return m ? { id, name: 'גופן שהועלה', desc: 'גופן שהעליתם', url: `/m/${m[1]}`, sample: `'sb-${id}', 'Heebo', sans-serif` } : null;
+  }
+  const _faces = new Set();
+  function loadUploadedFont(f, src) {
+    if (!f?.url || _faces.has(f.id)) return;
+    _faces.add(f.id);
+    const face = new FontFace(`sb-${f.id}`, `url("${src || f.url}")`, { display: 'swap' });
+    document.fonts.add(face);
+    // נכשל (רשת נפלה) — הרענון הבא ינסה שוב
+    face.load().catch(() => { document.fonts.delete(face); _faces.delete(f.id); });
+  }
 
   // מפענח design שמור לערכי תצוגה מלאים — עם ברירות מחדל לכל שדה חסר.
   function resolveDesign(design) {
@@ -558,5 +575,5 @@ window.SB_PRESETS = (() => {
     { id: 'shabbat',     name: 'שבת' },
   ];
 
-  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, digitFontsOk, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign };
+  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, digitFontsOk, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign, uploadedFont, loadUploadedFont };
 })();

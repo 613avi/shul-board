@@ -1402,13 +1402,14 @@
     if (root) {
       root.setAttribute('data-layout', d.layout);
       root.setAttribute('data-style', d.style);
+      document.body.setAttribute('data-board-style', d.style);
       root.setAttribute('data-font', d.font || 'classic');
       // גופנים שלא נטענים מראש עם הדף (display.html) — רק למי שבחר בהם
       if (d.font === 'elegant' || d.style === 'gilded') ensureFont('elegant', 'family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Inter:wght@200;300;400;500;600');
       const P = window.SB_PRESETS;
       // ל"אלגנטי" יש כללים משלו (gilded.css); כל שאר הגופנים הנטענים — דרך --font-main
       const main = useFont(d.font);
-      const webfont = !!main?.load && main.id !== 'elegant';
+      const webfont = !!(main?.load || main?.url) && main.id !== 'elegant';
       root.toggleAttribute('data-webfont', webfont);
       root.style.setProperty('--font-main', webfont ? main.sample : '');
       for (const part of P?.FONT_PARTS || []) {
@@ -1523,6 +1524,7 @@
     const P = window.SB_PRESETS;
     const f = P?.byId(P.FONTS, id);
     if (f?.load) ensureFont(f.id, f.load);
+    if (f?.url) P.loadUploadedFont(f, _offline?.media?.[f.url]);
     return f;
   }
 

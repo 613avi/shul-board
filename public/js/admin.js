@@ -759,6 +759,7 @@
     fillSelect('#d-style', P.STYLES, d.style);
     fillSelect('#d-layout', P.LAYOUTS, d.layout);
     renderFontRow('#d-font-row');
+    renderOwnFonts();
     renderFontParts('#d-font-parts');
 
     const themeAccent = (P.byId(P.THEMES, d.theme) || P.THEMES[0]).swatch.accent;
@@ -905,13 +906,86 @@
       row.appendChild(b);
     }
   }
+  // הגופנים שבית הכנסת העלה, בשם הקובץ שלהם ונטענים כדי להופיע בגופן עצמו
+  const ownFonts = () => state.media.filter(m => m.kind === 'font').map(m => {
+    const f = { ...P.uploadedFont(`up-${m.id}`), name: m.filename.replace(/\.[^.]+$/, ''), media: m };
+    P.loadUploadedFont(f);
+    return f;
+  });
+
+  function renderOwnFonts() {
+    const box = qs('#d-own-fonts');
+    if (!box) return;
+    box.innerHTML = '';
+    for (const f of ownFonts()) {
+      const name = el('span', { class: 'own-font-name' }, `${f.name} · אבגד 12:47`);
+      name.style.fontFamily = f.sample;
+      box.appendChild(el('div', { class: 'own-font' }, name,
+        el('button', { class: 'btn btn-ghost btn-sm btn-danger', type: 'button', onclick: () => deleteOwnFont(f) }, 'מחיקה')));
+    }
+  }
+
+  // כל המקומות שגופן יכול להיבחר בהם: העיצוב הכללי, חלקי הצג, וכל קובייה
+  function dropFont(id) {
+    const d = design();
+    let used = false;
+    const clean = (fonts) => { for (const k of Object.keys(fonts || {})) if (fonts[k] === id) { delete fonts[k]; used = true; } };
+    if (d.font === id) { d.font = 'classic'; used = true; }
+    clean(d.fonts);
+    for (const sc of state.data.screens?.screens || []) for (const b of sc.blocks || []) clean(b.fonts);
+    return used;
+  }
+
+  async function deleteOwnFont(f) {
+    if (!confirm(`למחוק את הגופן "${f.name}"? מקומות שמשתמשים בו יחזרו לגופן הרגיל.`)) return;
+    try {
+      await Api.deleteMedia(f.media.id);
+      const used = dropFont(f.id);
+      if (used) markDirty();
+      await renderMedia();
+      pushDesignPreview();
+      status(used ? 'הגופן נמחק — לחצו "שמירה ופרסום"' : 'הגופן נמחק', 'success');
+    } catch (e) { status(e.message, 'error'); }
+  }
+
+  // האם יש בגופן אותיות עבריות: אם אין, הרוחב נקבע לפי הגופן החלופי ומשתנה איתו
+  async function hasHebrew(family) {
+    loadFontCatalog();
+    const text = 'שלום אבגד', backs = ["'Heebo'", "'Suez One'"];
+    await Promise.all(backs.map(b => document.fonts.load(`40px ${b}`, text).catch(() => {})));
+    const ctx = document.createElement('canvas').getContext('2d');
+    const width = (font) => { ctx.font = `40px ${font}`; return ctx.measureText(text).width; };
+    if (width(backs[0]) === width(backs[1])) return true;   // אין מול מה להשוות
+    return width(`'${family}', ${backs[0]}`) === width(`'${family}', ${backs[1]}`);
+  }
+
+  async function uploadFont(file) {
+    if (!file) return;
+    const family = `sb-check-${Date.now()}`;
+    let face;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('הקובץ גדול מדי. המקסימום הוא 5MB');
+      status(`מעלה את ${file.name}…`);
+      // בדיקה בדפדפן לפני ההעלאה: קובץ פגום לא יגיע לצג
+      try { face = await new FontFace(family, await file.arrayBuffer()).load(); }
+      catch { throw new Error('הדפדפן לא מצליח לקרוא את הגופן. נסו קובץ TTF, OTF, WOFF או WOFF2 אחר'); }
+      document.fonts.add(face);
+      const hebrew = await hasHebrew(family);
+      await Api.uploadMedia(file);
+      await renderMedia();
+      status(hebrew ? 'הגופן הועלה, ואפשר לבחור בו ברשימות הגופנים'
+        : 'הגופן הועלה, אבל אין בו אותיות עבריות. הוא מתאים לשעון, לשעות ולטקסט באנגלית', 'success');
+    } catch (e) { status(`${file.name}: ${e.message}`, 'error'); }
+    finally { if (face) document.fonts.delete(face); }
+  }
+
   function renderFontRow(sel, after, list = P.FONTS.filter(f => !f.digits)) {
     const fr = qs(sel);
     if (!fr) return;
     const d = design();
     fr.innerHTML = '';
     loadFontCatalog();
-    for (const f of list) {
+    for (const f of [...list, ...ownFonts()]) {
       const chip = el('button', {
         class: `chip${f.id === d.font ? ' active' : ''}`, type: 'button',
         onclick: () => { tune(x => { x.font = f.id; }); if (after) after(); },
@@ -942,6 +1016,16 @@
       o.style.fontFamily = f.sample;
       select.appendChild(o);
     }
+    const own = ownFonts();
+    if (own.length) {
+      const group = el('optgroup', { label: 'הגופנים שלכם' });
+      for (const f of own) {
+        const o = el('option', { value: f.id }, f.name);
+        o.style.fontFamily = f.sample;
+        group.appendChild(o);
+      }
+      select.appendChild(group);
+    }
     if (digits) {
       const group = el('optgroup', { label: 'גופני ספרות לשעון' });
       for (const f of P.FONTS.filter(x => x.digits)) {
@@ -951,7 +1035,7 @@
       }
       select.appendChild(group);
     }
-    select.value = P.byId(P.FONTS, value) ? value : '';
+    select.value = [...select.options].some(o => o.value === value) ? value : '';
     return select;
   }
 
@@ -3658,13 +3742,19 @@
     wrap.innerHTML = '';
     renderLogoPicker();
     renderBgGrid();
+    // הגופנים שהועלו ידועים רק עכשיו — הרשימות שכבר צוירו מתעדכנות
+    renderFontRow('#d-font-row');
+    renderOwnFonts();
+    renderFontParts('#d-font-parts');
+    if (scSelected) renderBlockProps();
     if (qs('#wizard-view').style.display !== 'none' && wzStep === 3) renderBgGrid('#wz-bg-grid', wzFillLook);
-    if (!state.media.length) {
+    const files = state.media.filter(m => m.kind !== 'font');   // הגופנים מנוהלים ב"מראה הצג"
+    if (!files.length) {
       wrap.appendChild(el('p', { class: 'desc' }, 'עדיין לא הועלו קבצים.'));
       return;
     }
 
-    for (const item of state.media) {
+    for (const item of files) {
       const preview = item.kind === 'image'
         ? el('img', { src: item.url, alt: item.filename, class: 'media-thumb' })
         : el('div', { class: 'media-thumb media-thumb-doc' }, 'PDF');
@@ -3883,6 +3973,11 @@
     });
 
     setupMedia();
+    qs('#d-font-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      await uploadFont(file);
+    });
 
     qs('#add-ded-btn').addEventListener('click', () => {
       state.data.dedications.entries.push({ type: 'neshama', text: '', from: '', startDate: '', endDate: '' });
