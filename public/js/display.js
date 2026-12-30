@@ -1235,13 +1235,26 @@
     if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
     add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
     rows.push(...rows.splice(motzash).sort(byMinute));
-    return { rows, perRoom, par, special, molad: flag('moladTime') ? moladText(shabbatHd) : '' };
+    return { ctx, rows, perRoom, par, special, molad: flag('moladTime') ? moladText(shabbatHd) : '' };
+  }
+
+  // פרטי בית הכנסת שמולאו: [תווית, ערך, משמאל לימין]. לקוביית "פרטי בית הכנסת" ולמייל לקהילה
+  function contactRows() {
+    const c = state.config.contact || {};
+    return [
+      [T('display.contact.address', 'כתובת'), c.address, false],
+      [T('display.contact.hotline', 'קו הודעות וצינתוקים'), c.hotline, true],
+      [T('display.contact.phone', 'טלפון'), c.phone, true],
+      [T('display.contact.email', 'מייל'), c.email, true],
+      ...(c.funds || []).map(f => [
+        [T('display.contact.fund', 'נדרים פלוס'), String(f.name || '').trim()].filter(Boolean).join(' · '), f.number, true]),
+    ].filter(r => String(r[1] || '').trim());
   }
 
   // זמני השבת כטקסט פשוט, למייל שנשלח מהניהול
   function shabbatText() {
     const plain = (html) => { const d = document.createElement('div'); d.innerHTML = String(html || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
-    const { rows, perRoom, par, special, molad } = shabbatContent();
+    const { ctx, rows, perRoom, par, special, molad } = shabbatContent();
     const parasha = plain(par ? stripNikud(par) : ''), en = uiLang() === 'en';
     // "פרשת שמות" → "שבת פרשת שמות"; בשבת של חג אין פרשה, והשם מגיע מהמיוחד של השבת
     const title = `${en ? 'Shabbos' : 'שבת'} ${parasha || plain(special[0])}`.trim();
@@ -1252,10 +1265,14 @@
       const room = r.room && perRoom.size > 1 ? ` · ${r.room}` : '';
       lines.push(`${r.label}${room}${r.note ? ` (${r.note})` : ''}: ${plain(r.shown)}`);
     }
+    // סוף זמן ק״ש של השבת, לפי מה שמוצג בלוח
+    const zm = zmanimOn(ctx.saturday), shma = ['sofZmanShmaMGA', 'sofZmanShma']
+      .filter(k => state.config.displayedZmanim?.[k] && zm[k]?.time)
+      .map(k => `${T(`display.zmanim.${k}`, ZMANIM_DEFS.find(d => d.key === k).label)}: ${plain(showT(zm[k].time))}`);
+    if (shma.length) lines.push('', ...shma);
     if (molad) lines.push('', plain(molad));
-    const c = state.config.contact || {}, name = state.config.synagogueName || '';
-    const contact = [c.address, c.phone, c.hotline, c.email].map(v => String(v || '').trim()).filter(Boolean);
-    lines.push('', ...[name, ...contact].filter(Boolean));
+    const name = state.config.synagogueName || '';
+    lines.push('', ...(name ? [name] : []), ...contactRows().map(([label, value]) => `${label}: ${String(value).trim()}`));
     return { subject: `${en ? 'Zmanim' : 'זמני'} ${title}${name ? ` · ${name}` : ''}`, text: lines.join('\n') };
   }
 
@@ -2025,15 +2042,7 @@
     contact(block, wrap) {
       const inline = block.h <= 2;
       const { card, body } = mkCard('contact', inline ? '' : cardTitle(block, T('display.card.contact', 'פרטי בית הכנסת')), inline ? 'blk-inline' : '', true);
-      const c = state.config.contact || {};
-      const rows = [
-        [T('display.contact.address', 'כתובת'), c.address, false],
-        [T('display.contact.hotline', 'קו הודעות וצינתוקים'), c.hotline, true],
-        [T('display.contact.phone', 'טלפון'), c.phone, true],
-        [T('display.contact.email', 'מייל'), c.email, true],
-        ...(c.funds || []).map(f => [
-          [T('display.contact.fund', 'נדרים פלוס'), String(f.name || '').trim()].filter(Boolean).join(' · '), f.number, true]),
-      ].filter(r => String(r[1] || '').trim());
+      const rows = contactRows();
       body.innerHTML = rows.map(([label, value, ltr]) =>
         `<div class="ct-row"><span class="ct-label">${escapeText(label)}</span><b${ltr ? ' dir="ltr"' : ''}>${escapeText(value)}</b></div>`).join('')
         || `<div class="blk-empty">${escapeText(T('display.contact.empty', 'לא הוזנו פרטים'))}</div>`;
