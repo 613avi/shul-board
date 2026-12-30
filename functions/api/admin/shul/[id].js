@@ -2,6 +2,7 @@ import { json, bad, now, hashPassword } from '../../../_shared.js';
 import { requireAdmin } from '../../../_admin.js';
 import { ensureScreensTable } from '../../../_screens.js';
 import { ensureMcpTables, revokeAllTokens } from '../../../_mcp.js';
+import { ensureMailTable } from '../../../_shul-mail.js';
 
 async function loadShul(env, id) {
   return env.DB.prepare('SELECT * FROM shuls WHERE id = ?').bind(id).first();
@@ -116,10 +117,12 @@ export async function onRequestDelete({ request, env, params }) {
 
   await ensureScreensTable(env);
   await ensureMcpTables(env);
+  await ensureMailTable(env);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM screens  WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM mcp_tokens  WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM mcp_history WHERE shul_id = ?').bind(shul.id),
+    env.DB.prepare('DELETE FROM shul_mail WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM media    WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM settings WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM gabbaim  WHERE shul_id = ?').bind(shul.id),

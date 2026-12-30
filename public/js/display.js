@@ -1184,6 +1184,81 @@
     return rows;
   }
 
+  // תוכן השבת הקרובה: הפרשה, מה שמיוחד בה וכל הזמנים לפי הסדר. ממנו נבנית קוביית
+  // "שבת קודש" וגם הטקסט של המייל לקהילה (shabbatText), כך ששניהם תמיד זהים.
+  function shabbatContent() {
+    const ctx = computeShabbatContext();
+    const shabbatHd = new HDate(ctx.saturday);
+    const par = findParashaText(shabbatHd);
+    const special = [...(flag('parashaExtras') ? [] : todayEvents(shabbatHd)
+      .filter(e => e.getFlags() & (flags.SPECIAL_SHABBAT | flags.CHAG | flags.ROSH_CHODESH))
+      .map(e => stripNikud(e.render('he'))).slice(0, 2)), ...parashaExtras(shabbatHd).map(escapeText)];
+    const rows = [];
+    // השעה המלאה של רשומה ביום שישי / בשבת — להדגשת התפילה הבאה
+    const at = (dow, hm) => {
+      const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      const d = new Date(dow === 5 ? ctx.friday : ctx.saturday);
+      d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      return d;
+    };
+    // כל המניינים שחלים ביום המבוקש, מכל החדרים ולפי השעה; טקסט גולמי מוצג כמו
+    // שהוא. שם החדר מופיע רק כשתפילות השבת מתפרסות על יותר מחדר אחד.
+    const perRoom = new Set();
+    const add = (label, key, dow) => {
+      const found = [];
+      for (const room of state.rooms) {
+        for (const e of (room.shabbat[key] || [])) {
+          const r = resolveTimeEntry(e, dow, ctx, dow === 5 ? ctx.friday : ctx.saturday);
+          if (!r) continue;
+          perRoom.add(room);
+          const note = key === 'arvitMotzashOffsets' ? withLevana(r.note, ctx.saturday, r.time) : r.note;
+          found.push({ label, note, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
+        }
+      }
+      rows.push(...found.sort((a, b) => (a.at || 0) - (b.at || 0)));
+    };
+    const addFixed = (label, d) => rows.push({ label, shown: showT(fmtTime(d)), at: d });
+    // לפי הדקה המוצגת: שני זמנים באותה דקה נשארים בסדר שבו נוספו
+    const byMinute = (a, b) => Math.floor((+a.at || 0) / 60000) - Math.floor((+b.at || 0) / 60000);
+    addFixed(T('display.shabbat.candles', 'הדלקת נרות'), ctx.candle);
+    add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), 'minchaErevOffsets', 5);
+    rows.sort(byMinute);   // יש מתפללים מנחה אחרי ההדלקה
+    const speaker = speakerText(ctx.saturday);
+    if (speaker) rows.push({ speaker });
+    add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), 'arvitLeil', 5);
+    add(T('display.prayer.shacharit', 'שחרית'), 'shacharit', 6);
+    add(T('display.prayer.mincha', 'מנחה'), 'mincha', 6);
+    // מוצ״ש לפי השעה: צאת השבת, הערביות ור״ת — ר״ת לא מופיע לפני ערבית שקודמת לו
+    const motzash = rows.length;
+    addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);
+    if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
+    add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
+    rows.push(...rows.splice(motzash).sort(byMinute));
+    return { rows, perRoom, par, special, molad: flag('moladTime') ? moladText(shabbatHd) : '' };
+  }
+
+  // זמני השבת כטקסט פשוט, למייל שנשלח מהניהול
+  function shabbatText() {
+    const plain = (html) => { const d = document.createElement('div'); d.innerHTML = String(html || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
+    const { rows, perRoom, par, special, molad } = shabbatContent();
+    const parasha = plain(par ? stripNikud(par) : ''), en = uiLang() === 'en';
+    // "פרשת שמות" → "שבת פרשת שמות"; בשבת של חג אין פרשה, והשם מגיע מהמיוחד של השבת
+    const title = `${en ? 'Shabbos' : 'שבת'} ${parasha || plain(special[0])}`.trim();
+    const extra = special.map(plain).filter(x => x && !title.includes(x)).join(' · ');
+    const lines = [title, ...(extra ? [extra] : []), ''];
+    for (const r of rows) {
+      if (r.speaker) { lines.push(plain(escapeText(r.speaker))); continue; }
+      const room = r.room && perRoom.size > 1 ? ` · ${r.room}` : '';
+      lines.push(`${r.label}${room}${r.note ? ` (${r.note})` : ''}: ${plain(r.shown)}`);
+    }
+    if (molad) lines.push('', plain(molad));
+    const c = state.config.contact || {}, name = state.config.synagogueName || '';
+    const contact = [c.address, c.phone, c.hotline, c.email].map(v => String(v || '').trim()).filter(Boolean);
+    lines.push('', ...[name, ...contact].filter(Boolean));
+    return { subject: `${en ? 'Zmanim' : 'זמני'} ${title}${name ? ` · ${name}` : ''}`, text: lines.join('\n') };
+  }
+
   function eventAppliesToday(ev, hdateToday, gregTodayStr) {
     if (ev.dateType === 'hebrew') {
       if (!ev.hebrewDay || !ev.hebrewMonth) return false;
@@ -1786,54 +1861,7 @@
     shabbat(block, wrap) {
       const { card, body } = mkCard('shabbat', cardTitle(block, T('display.card.shabbat', 'שבת קודש')), '', true);
       try {
-        const ctx = computeShabbatContext();
-        const shabbatHd = new HDate(ctx.saturday);
-        const par = findParashaText(shabbatHd);
-        const special = [...(flag('parashaExtras') ? [] : todayEvents(shabbatHd)
-          .filter(e => e.getFlags() & (flags.SPECIAL_SHABBAT | flags.CHAG | flags.ROSH_CHODESH))
-          .map(e => stripNikud(e.render('he'))).slice(0, 2)), ...parashaExtras(shabbatHd).map(escapeText)];
-        const rows = [];
-        // השעה המלאה של רשומה ביום שישי / בשבת — להדגשת התפילה הבאה
-        const at = (dow, hm) => {
-          const m = String(hm || '').match(/^(\d{1,2}):(\d{2})$/);
-          if (!m) return null;
-          const d = new Date(dow === 5 ? ctx.friday : ctx.saturday);
-          d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-          return d;
-        };
-        // כל המניינים שחלים ביום המבוקש, מכל החדרים ולפי השעה; טקסט גולמי מוצג כמו
-        // שהוא. שם החדר מופיע רק כשתפילות השבת מתפרסות על יותר מחדר אחד.
-        const perRoom = new Set();
-        const add = (label, key, dow) => {
-          const found = [];
-          for (const room of state.rooms) {
-            for (const e of (room.shabbat[key] || [])) {
-              const r = resolveTimeEntry(e, dow, ctx, dow === 5 ? ctx.friday : ctx.saturday);
-              if (!r) continue;
-              perRoom.add(room);
-              const note = key === 'arvitMotzashOffsets' ? withLevana(r.note, ctx.saturday, r.time) : r.note;
-              found.push({ label, note, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
-            }
-          }
-          rows.push(...found.sort((a, b) => (a.at || 0) - (b.at || 0)));
-        };
-        const addFixed = (label, d) => rows.push({ label, shown: showT(fmtTime(d)), at: d });
-        // לפי הדקה המוצגת: שני זמנים באותה דקה נשארים בסדר שבו נוספו
-        const byMinute = (a, b) => Math.floor((+a.at || 0) / 60000) - Math.floor((+b.at || 0) / 60000);
-        addFixed(T('display.shabbat.candles', 'הדלקת נרות'), ctx.candle);
-        add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), 'minchaErevOffsets', 5);
-        rows.sort(byMinute);   // יש מתפללים מנחה אחרי ההדלקה
-        const speaker = speakerText(ctx.saturday);
-        if (speaker) rows.push({ speaker });
-        add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), 'arvitLeil', 5);
-        add(T('display.prayer.shacharit', 'שחרית'), 'shacharit', 6);
-        add(T('display.prayer.mincha', 'מנחה'), 'mincha', 6);
-        // מוצ״ש לפי השעה: צאת השבת, הערביות ור״ת — ר״ת לא מופיע לפני ערבית שקודמת לו
-        const motzash = rows.length;
-        addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);
-        if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
-        add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
-        rows.push(...rows.splice(motzash).sort(byMinute));
+        const { rows, perRoom, par, special, molad } = shabbatContent();
 
         // התפילה הבאה — רק בשישי ובשבת, כשהזמנים הם של היום עצמו
         const now = new Date(Date.now() + tzShift());
@@ -1848,7 +1876,6 @@
         const name = (r) => r.label + (r.room && perRoom.size > 1 ? ` <small class="sh-room">${escapeText(r.room)}</small>` : '') + noteHtml(r.note);
 
         const parLine = [par && stripNikud(par), ...special].filter(Boolean).join(' · ');
-        const molad = flag('moladTime') ? moladText(shabbatHd) : '';
         const parHtml = (parLine ? `<div class="sh-parasha">${parLine}</div>` : '') + (molad ? `<div class="sh-molad">${molad}</div>` : '');
         const rowsHtml = block.rows === 'zmanim'
           ? `<table class="sh-table"><tbody>${rows.map(r => r.speaker ? `<tr class="speaker-line"><td colspan="2">${escapeText(r.speaker)}</td></tr>` : `<tr class="${cls(r)}"><td>${name(r)}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
@@ -2661,6 +2688,14 @@
       safe('upcoming', renderUpcoming);
       // הלוגו, השפה והזמנים יושבים בתוך קוביות — מציירים מחדש כדי שהשינוי ייראה
       if (incoming.logo || event.data.display || event.data.location) { applyScreens(); lightRefresh(); }
+    }
+
+    // הניהול מבקש את זמני השבת כטקסט, למייל לקהילה. ready:false — הנתונים עוד לא נטענו
+    if (event.data.type === 'GET_SHABBAT_TEXT') {
+      let out = { ready: false };
+      try { if (state.config) out = { ready: true, ...shabbatText() }; } catch (e) { console.error(e); }
+      event.source?.postMessage({ type: 'SHABBAT_TEXT', ...out }, event.origin);
+      return;
     }
 
     // תצוגה מקדימה חיה של עורך המסכים

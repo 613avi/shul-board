@@ -288,6 +288,8 @@
     save: 'שמירה', upload: 'העלאת קובץ', delete: 'מחיקה',
     'ai-save': 'שינוי של עוזר AI', 'ai-undo': 'ביטול שינוי של עוזר AI',
     'ai-connect': 'חיבור עוזר AI', 'ai-disconnect': 'ניתוק עוזר AI',
+    'mail-connect': 'חיבור תיבת מייל', 'mail-connect-fail': 'חיבור תיבת מייל שנכשל', 'mail-disconnect': 'ניתוק תיבת מייל',
+    'mail-send': 'שליחת מייל לקהילה', 'mail-test': 'שליחת מייל ניסיון',
   };
   const SECTION_LABELS = {
     config: 'הגדרות ומראה', rooms: 'זמני תפילות', memorial: 'הנצחות', announcements: 'הודעות',
@@ -319,6 +321,7 @@
     qs('#login-password').value = '';
     qs('#app-view').style.display = 'none';
     qs('#login-view').style.display = '';
+    resetMail();
   }
 
   // ---------- ניווט ----------
@@ -335,6 +338,7 @@
     if (name === 'design') { renderDesign(); scalePreview(); pushDesignPreview(); }
     if (name === 'screens') { renderScreens(); scalePreview(); }
     if (name === 'text') { renderDesign(); renderBoxText(); scalePreview(); pushDesignPreview(); pushScreensPreview(); }
+    if (name === 'mail') renderMail();
     if (name === 'assistant') { renderGraphics(); renderAssistants(); }
     window.scrollTo({ top: 0 });
   }
@@ -3818,6 +3822,141 @@
     }
   }
 
+  // ---------- מייל לקהילה ----------
+  let _mail = null, _mailChanging = false;
+
+  // ביציאה: בית הכנסת הבא שנכנס באותו דפדפן לא יראה את התיבה, הכתובות והטיוטה של הקודם
+  function resetMail() {
+    _mail = null; _mailChanging = false;
+    delete qs('#mail-recipients').dataset.edited;
+    for (const id of ['email', 'host', 'username', 'password', 'from', 'recipients', 'subject', 'text']) qs(`#mail-${id}`).value = '';
+    for (const id of ['connect', 'box', 'recipients', 'send']) qs(`#mail-${id}-msg`).textContent = '';
+    for (const id of ['off', 'connect', 'box', 'send']) qs(`#mail-${id}`).hidden = true;
+  }
+
+  async function renderMail() {
+    const show = (id, on) => { qs(id).hidden = !on; };
+    if (!_mail) {
+      try { _mail = await Api.mail(); } catch (e) { qs('#mail-off-text').textContent = e.message; show('#mail-off', true); return; }
+    }
+    const c = _mail.connection;
+    show('#mail-off', !_mail.available);
+    qs('#mail-off-text').textContent = _mail.available ? '' : 'שליחת מייל לא זמינה כרגע.';
+    show('#mail-connect', _mail.available && (!c || _mailChanging));
+    show('#mail-cancel-btn', !!c);
+    show('#mail-box', !!c && !_mailChanging);
+    show('#mail-send', !!c && !_mailChanging);
+    const from = qs('#mail-from');
+    if (!from.value) from.value = c?.fromName || state.data.config.synagogueName || '';
+    if (!c) return;
+    qs('#mail-address').textContent = c.email;
+    const when = (t) => new Date(t).toLocaleString(isEn() ? 'en-US' : 'he-IL', { dateStyle: 'short', timeStyle: 'short' });
+    qs('#mail-last').textContent = c.lastSent ? `נשלח לאחרונה: ${when(c.lastSent)}` : 'עוד לא נשלח מכאן מייל';
+    const box = qs('#mail-recipients');
+    if (!box.dataset.edited) box.value = c.recipients.join('\n');
+    if (!qs('#mail-text').value) fillShabbatMail();
+  }
+
+  // הזמנים מחושבים בצג עצמו (display.js), ולכן נשאלים ממנו: iframe נסתר עם הלוח השמור
+  function shabbatMailText() {
+    return new Promise((resolve, reject) => {
+      const frame = el('iframe', { title: 'זמני השבת', tabindex: '-1', 'aria-hidden': 'true', class: 'mail-frame', src: `/s/${state.me.shul.slug}` });
+      const done = (fn, v) => { clearInterval(ask); clearTimeout(limit); window.removeEventListener('message', got); frame.remove(); fn(v); };
+      const got = (e) => {
+        if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'SHABBAT_TEXT' || !e.data.ready) return;
+        done(resolve, e.data);
+      };
+      const ask = setInterval(() => frame.contentWindow?.postMessage({ type: 'GET_SHABBAT_TEXT' }, location.origin), 300);
+      const limit = setTimeout(() => done(reject, new Error('לא הצלחנו לקרוא את הזמנים מהלוח. נסו שוב')), 20000);
+      window.addEventListener('message', got);
+      document.body.appendChild(frame);
+    });
+  }
+
+  async function fillShabbatMail() {
+    const btn = qs('#mail-fill-btn'), msg = qs('#mail-send-msg');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    msg.textContent = 'קוראים את הזמנים מהלוח…';
+    try {
+      const { subject, text } = await shabbatMailText();
+      qs('#mail-subject').value = subject;
+      qs('#mail-text').value = text;
+      msg.textContent = '';
+    } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+  }
+
+  function bindMail() {
+    const run = (btnSel, msgSel, busy, fn) => async (e) => {
+      e?.preventDefault?.();
+      const btn = qs(btnSel), msg = qs(msgSel);
+      if (btn.disabled) return;
+      btn.disabled = true; msg.textContent = busy;
+      try { msg.textContent = (await fn()) || ''; } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
+    };
+    const boxEdited = (on) => { if (on) qs('#mail-recipients').dataset.edited = '1'; else delete qs('#mail-recipients').dataset.edited; };
+
+    qs('#mail-provider').addEventListener('change', (e) => {
+      const other = e.target.value === 'other';
+      qs('#mail-other').hidden = !other;
+      qs('#mail-gmail-help').hidden = other;
+      qs('#mail-host').required = other;
+    });
+    qs('#mail-form').addEventListener('submit', run('#mail-connect-btn', '#mail-connect-msg', 'מתחברים לתיבה…', async () => {
+      const v = (id) => qs(id).value;
+      const res = await Api.connectMail({
+        provider: v('#mail-provider'), email: v('#mail-email').trim(), password: v('#mail-password'), fromName: v('#mail-from'),
+        host: v('#mail-host'), port: v('#mail-port'), username: v('#mail-username'),
+      });
+      qs('#mail-password').value = '';
+      _mail.connection = res.connection; _mailChanging = false;
+      await renderMail();
+      qs('#mail-box-msg').textContent = 'התיבה מחוברת. כדאי לשלוח מייל ניסיון.';
+      window.scrollTo({ top: 0 });
+    }));
+    qs('#mail-change-btn').addEventListener('click', () => { _mailChanging = true; renderMail(); });
+    qs('#mail-cancel-btn').addEventListener('click', () => { _mailChanging = false; qs('#mail-password').value = ''; renderMail(); });
+    qs('#mail-test-btn').addEventListener('click', run('#mail-test-btn', '#mail-box-msg', 'שולחים…', async () => {
+      await Api.sendMail({ test: true });
+      return 'מייל הניסיון נשלח. בדקו שהוא הגיע לתיבה.';
+    }));
+    qs('#mail-disconnect-btn').addEventListener('click', async () => {
+      if (!confirm('לנתק את תיבת המייל? הסיסמה והכתובות יימחקו מהמערכת.')) return;
+      await run('#mail-disconnect-btn', '#mail-box-msg', '', async () => {
+        await Api.disconnectMail();
+        _mail.connection = null; boxEdited(false);
+        await renderMail();
+      })();
+    });
+    qs('#mail-recipients').addEventListener('input', () => boxEdited(true));
+    const saveRecipients = async () => {
+      const res = await Api.mailRecipients(qs('#mail-recipients').value.split(/[\s,;]+/).filter(Boolean));
+      _mail.connection.recipients = res.recipients;
+      boxEdited(false);
+      await renderMail();
+    };
+    qs('#mail-recipients-btn').addEventListener('click', run('#mail-recipients-btn', '#mail-recipients-msg', 'שומרים…', async () => { await saveRecipients(); return 'נשמר'; }));
+    qs('#mail-fill-btn').addEventListener('click', () => {
+      if (qs('#mail-text').value && !confirm('למלא מחדש מהלוח? מה ששיניתם בהודעה יימחק.')) return;
+      fillShabbatMail();
+    });
+    qs('#mail-send-btn').addEventListener('click', async () => {
+      // הכתובות שעל המסך הן אלה שאליהן שולחים, גם אם שכחו ללחוץ "שמירה"
+      if (qs('#mail-recipients').dataset.edited) {
+        try { await saveRecipients(); } catch (e) { qs('#mail-send-msg').textContent = e.message; return; }
+      }
+      const to = _mail.connection.recipients;
+      if (!to.length) { qs('#mail-send-msg').textContent = 'הוסיפו כתובת אחת לפחות ושמרו אותה'; return; }
+      if (!confirm(`לשלוח את ההודעה אל ${to.join(', ')}?`)) return;
+      await run('#mail-send-btn', '#mail-send-msg', 'שולחים…', async () => {
+        const res = await Api.sendMail({ subject: qs('#mail-subject').value, text: qs('#mail-text').value });
+        _mail.connection.lastSent = Date.now();
+        await renderMail();
+        return res.failed.length ? `נשלח אל ${res.sent.join(', ')}. לא נשלח אל ${res.failed.map(f => `${f.to} (${f.error})`).join(', ')}` : 'ההודעה נשלחה';
+      })();
+    });
+  }
+
   function renderBlockProps() {
     const box = qs('#sc-props');
     const block = scScreen().blocks.find(b => b.id === scSelected);
@@ -4376,6 +4515,7 @@
     bindFeatures();
     bindCommunity();
     bindAssistants();
+    bindMail();
     setupWizard();
     setupTour();
     setupTabs();

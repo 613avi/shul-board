@@ -93,6 +93,13 @@ window.Api = (() => {
     disconnectAssistant: (id) => call(`/api/assistants?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
     restoreChange: (id) => call('/api/assistants', { method: 'POST', body: j({ restore: id }) }),
 
+    // ---- מייל לקהילה ----
+    mail: () => call('/api/mail'),
+    connectMail: (data) => call('/api/mail', { method: 'PUT', body: j(data) }),
+    mailRecipients: (recipients) => call('/api/mail', { method: 'PATCH', body: j({ recipients }) }),
+    sendMail: (data) => call('/api/mail', { method: 'POST', body: j(data) }),
+    disconnectMail: () => call('/api/mail', { method: 'DELETE' }),
+
     // ---- מדיה ----
     listMedia: () => call('/api/media'),
     uploadMedia: (file, onProgress) => {
