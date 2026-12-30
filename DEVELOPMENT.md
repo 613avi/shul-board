@@ -517,6 +517,22 @@ Shabbos, Shacharis, Maariv, Motzei Shabbos, Kabbalas Shabbos, Parsha, Sukkos, Sh
 `{{candles}}` וכדומה מוחלפים בערכים מהלוח (`graphicValues` ב-`display.js`). `design.customCss` הוא עיצוב חופשי ללוח עצמו.
 שניהם לא נכללים בתבניות שמשתפים בקהילה.
 
+## מייל לקהילה
+
+כל בית כנסת שולח מהתיבה שלו, ב-SMTP עם סיסמת אפליקציה (לשונית "מייל לקהילה"). אין קשר למיילי המערכת (`_mail.js`).
+
+| קובץ | מה |
+|---|---|
+| `functions/_smtp.js` | לקוח SMTP מעל `cloudflare:sockets` ובניית ההודעה. פורט 465 או 587 עם STARTTLS; בלי הצפנה לא נשלחת סיסמה |
+| `functions/_shul-mail.js` | הצפנת הסיסמה, מגבלות, טקסט ל-HTML והודעות שגיאה |
+| `functions/api/mail.js` | `GET` מצב, `PUT` חיבור, `PATCH` נמענים, `POST` שליחה או ניסיון, `DELETE` ניתוק |
+
+- **`MAIL_KEY`** הוא סוד ב-Pages (32 תווים ומעלה). בלעדיו התכונה כבויה, ואם מחליפים אותו כל בתי הכנסת צריכים להתחבר מחדש.
+  `openssl rand -base64 48 | wrangler pages secret put MAIL_KEY --project-name shul-board`
+- הסיסמה מוצפנת ב-AES-GCM יחד עם מזהה בית הכנסת, השרת והמשתמש. היא לא חוזרת לדפדפן ולא נגישה לעוזרי AI.
+- נשמר רק חיבור שההתחברות אליו הצליחה. עד 10 ניסיונות בשעה, 5 נמענים ו-20 הודעות ביממה לבית כנסת.
+- הטקסט נבנה ב-`shabbatText()` שב-`display.js`, מאותו מקור של קוביית "שבת קודש". הניהול שואל אותו דרך `iframe` נסתר (`GET_SHABBAT_TEXT`).
+
 ## גלילה ורענון
 
 הלוח מחושב מחדש כל דקה, אבל ה-DOM מוחלף רק כשהתוכן השתנה (`commitHtml` לכרטיסים, `blockSig` לקוביות).

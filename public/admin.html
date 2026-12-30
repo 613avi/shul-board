@@ -358,6 +358,7 @@
             <button data-tab="screens"><span class="ico">🖥️</span>מסכים ופריסה</button>
             <button data-tab="media"><span class="ico">🖼️</span>קבצים ומדיה</button>
             <div class="nav-group">מערכת</div>
+            <button data-tab="mail"><span class="ico">✉️</span>מייל לקהילה</button>
             <button data-tab="assistant"><span class="ico">🤖</span>עוזר AI</button>
             <button data-tab="installer"><span class="ico">💾</span>התקנה על המסך</button>
             <button data-tab="settings"><span class="ico">👥</span>חשבון</button>
@@ -940,6 +941,92 @@
                 <p class="small" id="bt-hint"></p>
                 <div class="sc-tabs" id="bt-screens"></div>
                 <div id="bt-list"></div>
+            </div>
+        </div>
+
+        <!-- מייל לקהילה -->
+        <div class="tab-content" data-tab="mail">
+            <div class="panel" id="mail-off" hidden>
+                <h2>מייל לקהילה</h2>
+                <p class="small" id="mail-off-text"></p>
+            </div>
+            <div class="panel" id="mail-connect" hidden>
+                <h2>חיבור תיבת המייל של בית הכנסת</h2>
+                <p class="small">שולחים לקהילה את זמני השבת ישירות מהניהול, מהכתובת של בית הכנסת. מומלץ לחבר תיבה של בית הכנסת ולא תיבה פרטית.</p>
+                <div class="field">
+                    <label for="mail-provider">סוג התיבה</label>
+                    <select id="mail-provider">
+                        <option value="gmail">Gmail</option>
+                        <option value="other">שרת אחר (SMTP)</option>
+                    </select>
+                </div>
+                <ol class="mail-steps" id="mail-gmail-help">
+                    <li>נכנסים לחשבון Google של בית הכנסת ומפעילים <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">אימות דו-שלבי</a>.</li>
+                    <li>פותחים את <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">סיסמאות אפליקציה</a>, כותבים שם, למשל ShulBoard, ולוחצים "יצירה".</li>
+                    <li>מעתיקים את 16 האותיות שמופיעות ומדביקים אותן כאן למטה.</li>
+                </ol>
+                <form id="mail-form" autocomplete="off">
+                    <div class="field">
+                        <label for="mail-email">כתובת המייל של בית הכנסת</label>
+                        <input type="email" id="mail-email" dir="ltr" required maxlength="254" autocomplete="off">
+                    </div>
+                    <div id="mail-other" hidden>
+                        <div class="field">
+                            <label for="mail-host">שרת SMTP</label>
+                            <input type="text" id="mail-host" dir="ltr" maxlength="253" placeholder="smtp.example.com">
+                        </div>
+                        <div class="field">
+                            <label for="mail-port">פורט</label>
+                            <select id="mail-port"><option>465</option><option>587</option></select>
+                        </div>
+                        <div class="field">
+                            <label for="mail-username">שם משתמש (רק אם הוא שונה מהכתובת)</label>
+                            <input type="text" id="mail-username" dir="ltr" maxlength="254" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="mail-password">סיסמת אפליקציה</label>
+                        <input type="password" id="mail-password" dir="ltr" required maxlength="500" autocomplete="new-password">
+                    </div>
+                    <div class="field">
+                        <label for="mail-from">השם שיופיע כשולח</label>
+                        <input type="text" id="mail-from" maxlength="80">
+                    </div>
+                    <p class="small">הסיסמה נשמרת מוצפנת ולא מוצגת שוב, גם לא לגבאים אחרים. אפשר לנתק בכל רגע כאן, או למחוק את סיסמת האפליקציה בחשבון Google.</p>
+                    <button class="btn btn-primary" id="mail-connect-btn" type="submit">חיבור</button>
+                    <button class="btn btn-ghost" id="mail-cancel-btn" type="button" hidden>ביטול</button>
+                    <div class="desc" id="mail-connect-msg" role="status"></div>
+                </form>
+            </div>
+            <div class="panel" id="mail-box" hidden>
+                <h2>תיבת המייל</h2>
+                <p><strong id="mail-address" dir="ltr"></strong> <span class="small" id="mail-last"></span></p>
+                <div class="inline-controls">
+                    <button class="btn btn-ghost btn-sm" id="mail-test-btn" type="button">שליחת מייל ניסיון לתיבה עצמה</button>
+                    <button class="btn btn-ghost btn-sm" id="mail-change-btn" type="button">החלפת תיבה</button>
+                    <button class="btn btn-danger btn-sm" id="mail-disconnect-btn" type="button">ניתוק</button>
+                </div>
+                <div class="desc" id="mail-box-msg" role="status"></div>
+                <h3>למי שולחים</h3>
+                <p class="small">כתובת אחת בכל שורה, עד 5. לקהילה שלמה השתמשו בכתובת של קבוצה (Google Groups וכדומה), וודאו שהתיבה שחיברתם רשאית לשלוח אליה.</p>
+                <textarea id="mail-recipients" dir="ltr" rows="3" aria-label="למי שולחים"></textarea>
+                <button class="btn btn-ghost btn-sm" id="mail-recipients-btn" type="button">שמירת הכתובות</button>
+                <div class="desc" id="mail-recipients-msg" role="status"></div>
+            </div>
+            <div class="panel" id="mail-send" hidden>
+                <h2>שליחת זמני השבת</h2>
+                <p class="small">הזמנים נלקחים מהלוח השמור. אפשר לשנות או להוסיף טקסט לפני השליחה; השינוי כאן לא משנה את הלוח.</p>
+                <button class="btn btn-ghost btn-sm" id="mail-fill-btn" type="button">מילוי מחדש מהלוח</button>
+                <div class="field">
+                    <label for="mail-subject">נושא</label>
+                    <input type="text" id="mail-subject" maxlength="200">
+                </div>
+                <div class="field">
+                    <label for="mail-text">ההודעה</label>
+                    <textarea id="mail-text" rows="16"></textarea>
+                </div>
+                <button class="btn btn-primary" id="mail-send-btn" type="button">שליחה לקהילה</button>
+                <div class="desc" id="mail-send-msg" role="status"></div>
             </div>
         </div>
 

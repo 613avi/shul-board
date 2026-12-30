@@ -135,3 +135,18 @@ CREATE TABLE IF NOT EXISTS mcp_history (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mcp_history ON mcp_history(shul_id, id DESC);
+
+-- תיבת המייל של בית הכנסת. secret — הסיסמה מוצפנת במפתח MAIL_KEY שלא נמצא במסד
+CREATE TABLE IF NOT EXISTS shul_mail (
+  shul_id TEXT PRIMARY KEY,
+  host TEXT NOT NULL,
+  port INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  email TEXT NOT NULL,
+  from_name TEXT,
+  recipients TEXT NOT NULL DEFAULT '[]',
+  secret TEXT NOT NULL,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  last_sent INTEGER
+);
