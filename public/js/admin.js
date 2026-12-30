@@ -3827,6 +3827,7 @@
 
   // ביציאה: בית הכנסת הבא שנכנס באותו דפדפן לא יראה את התיבה, הכתובות והטיוטה של הקודם
   function resetMail() {
+    if (!qs('#mail-form')) return;
     _mail = null; _mailChanging = false;
     delete qs('#mail-recipients').dataset.edited;
     for (const id of ['email', 'host', 'username', 'password', 'from', 'recipients', 'subject', 'text']) qs(`#mail-${id}`).value = '';
@@ -3887,6 +3888,8 @@
   }
 
   function bindMail() {
+    // בזמן פריסה דפדפן יכול לקבל לרגע דף ישן עם סקריפט חדש; לשונית חסרה לא תפיל את הניהול
+    if (!qs('#mail-form')) return;
     const run = (btnSel, msgSel, busy, fn) => async (e) => {
       e?.preventDefault?.();
       const btn = qs(btnSel), msg = qs(msgSel);
