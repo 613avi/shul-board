@@ -20,6 +20,10 @@ export async function onRequestGet({ env, params }) {
       'cache-control': 'public, max-age=31536000, immutable',
       'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(row.filename)}`,
       'x-content-type-options': 'nosniff',
+      // SVG שנפתח ישירות בכתובת שלנו הוא מסמך שיכול להריץ סקריפט — לא נותנים לו.
+      // בתוך <img> זה לא משנה כלום.
+      ...(row.content_type === 'image/svg+xml'
+        ? { 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:" } : {}),
     },
   });
 }

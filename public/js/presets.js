@@ -394,17 +394,23 @@ window.SB_PRESETS = (() => {
     { type: 'omer',          name: 'ספירת העומר',     desc: 'הספירה בגדול, בימי הספירה' },
     { type: 'weather',       name: 'מזג אוויר',       desc: 'טמפרטורה ותחזית (Open-Meteo)' },
     { type: 'countdown',     name: 'התפילה הבאה',     desc: 'ספירה לאחור למניין הקרוב' },
+    { type: 'contact',       name: 'פרטי קשר',        desc: 'כתובת, קו הודעות, טלפון, מייל וקופות נדרים פלוס' },
+    { type: 'needs',         name: 'בקשות לתרומה',    desc: 'מה חסר לבית הכנסת וכמה זה עולה' },
+    { type: 'graphic',       name: 'גרפיקה חופשית',   desc: 'עיצוב שנוצר עם עוזר AI או בקוד HTML/SVG' },
+    { type: 'members',       name: 'חברי בית הכנסת',  desc: 'רשימת החברים, מצטרפים חדשים מודגשים' },
   ];
 
   // גופן לקובייה בודדת (block.fonts) — גובר על הבחירה לפי חלקים. title/times מוצעים רק
   // בקוביות שיש בהן כותרת או שעות. אילו אלמנטים — ב-css/board.css, תחת data-bf-<id>.
   const BLOCK_FONTS = [
     { id: 'all',   name: 'גופן הקובייה' },
-    { id: 'title', name: 'גופן הכותרת', types: ['header', 'zmanim', 'tefillot', 'memorial', 'shabbat', 'today', 'learning', 'dedications', 'shiurim', 'text', 'omer', 'weather', 'countdown'] },
+    { id: 'title', name: 'גופן הכותרת', types: ['header', 'zmanim', 'tefillot', 'memorial', 'shabbat', 'today', 'learning', 'dedications', 'shiurim', 'text', 'omer', 'weather', 'countdown', 'contact', 'needs', 'members'] },
     { id: 'times', name: 'גופן השעות',  types: ['header', 'zmanim', 'tefillot', 'shabbat', 'shiurim', 'countdown'] },
   ];
+  // לאילו קוביות יש כותרת — שם מציגים גם "גודל הכותרת"
+  const hasTitle = (type) => BLOCK_FONTS[1].types.includes(type);
   const digitFontsOk = (partId, type) => partId === 'times' || partId === 'clock' || type === 'clock';
-  const blockFonts = (type) => ['media', 'logo'].includes(type) ? [] : BLOCK_FONTS.filter(p => !p.types || p.types.includes(type));
+  const blockFonts = (type) => ['media', 'logo', 'graphic'].includes(type) ? [] : BLOCK_FONTS.filter(p => !p.types || p.types.includes(type));
 
   // ---------- לימוד יומי (hebcal/learning) ----------
   const LEARNING = [
@@ -547,6 +553,11 @@ window.SB_PRESETS = (() => {
       accent: /^#[0-9a-f]{6}$/i.test(d.accent || '') ? d.accent : '',
       scale:  typeof d.scale === 'number' ? Math.min(1.5, Math.max(0.7, d.scale)) : 1,
       density: ['auto', 'normal', 'compact', 'dense'].includes(d.density) ? d.density : 'auto',
+      titleScale:  typeof d.titleScale === 'number' ? Math.min(2, Math.max(0.5, d.titleScale)) : 1,
+      headerScale: typeof d.headerScale === 'number' ? Math.min(2, Math.max(0.5, d.headerScale)) : 1,
+      scroll: ['slower', 'slow', 'normal', 'fast', 'faster', 'off'].includes(d.scroll) ? d.scroll : 'normal',
+      tickerSpeed: ['slower', 'slow', 'normal', 'fast', 'faster'].includes(d.tickerSpeed) ? d.tickerSpeed : 'normal',
+      customCss: typeof d.customCss === 'string' ? d.customCss : '',
       backgroundImage: typeof d.backgroundImage === 'string' ? d.backgroundImage.trim() : '',
       backgroundOverlay: typeof d.backgroundOverlay === 'number' ? d.backgroundOverlay : 0.45,
       backgroundFit: ['cover', 'contain', 'stretch', 'tile'].includes(d.backgroundFit) ? d.backgroundFit : 'cover',
@@ -575,5 +586,19 @@ window.SB_PRESETS = (() => {
     { id: 'shabbat',     name: 'שבת' },
   ];
 
-  return { THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, digitFontsOk, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign, uploadedFont, loadUploadedFont };
+  // ---------- גרפיקה חופשית: { id, name, html, css } ----------
+  // המסמך שרץ ב-iframe עם sandbox ריק: בלי סקריפטים, ו-CSP שמתיר רק תמונות, סגנון וגופני
+  // Google. {{שם}} מוחלף בערך מהלוח (אחרי בריחה מ-HTML); בלי values הוא נשאר כמו שהוא.
+  const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function graphicDoc(g, values, vars = {}, dir = 'rtl') {
+    const fill = (t) => String(t || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (m, k) => (values ? escHtml(values[k]) : m));
+    const root = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
+    return `<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' ${location.origin} data: https:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&family=Frank+Ruhl+Libre:wght@400;700;900&display=swap">
+<style>:root{${root}}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:var(--text);font-family:Heebo,sans-serif}
+${fill(g?.css).replace(/<\/style/gi, '')}</style></head><body>${fill(g?.html)}</body></html>`;
+  }
+
+  return { graphicDoc, THEMES, STYLES, LAYOUTS, FONTS, FONT_PARTS, BLOCK_FONTS, blockFonts, digitFontsOk, hasTitle, DESIGN_PRESETS, SCREEN_TEMPLATES, STARTER_BOARDS, CITIES, luachCustom, BLOCKS, LEARNING, DEDICATION_TYPES, ZMANIM, ZMAN_CALC, TACHANUN_RULES, byId, resolveDesign, uploadedFont, loadUploadedFont };
 })();

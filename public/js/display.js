@@ -134,7 +134,9 @@
   };
   // שם אירוע של hebcal בשפת הצג. בעברית השנה נכתבת באותיות.
   const evText = (ev) => (uiLang() === 'en'
-    ? ev.render('ashkenazi').trim()
+    ? (ev.getFlags() & flags.SHABBAT_MEVARCHIM   // hebcal משאיר כאן את שם החודש בעברית
+      ? `Shabbos Mevorchim ${new HDate(1, nextHebMonth(ev.getDate())[1], nextHebMonth(ev.getDate())[0]).getMonthName()}`
+      : ev.render('ashkenazi').trim())
     : stripNikud(ev.render('he')).replace(/\b5\d{3}\b/, y => hebDay(Number(y) % 1000)).trim());
   const hebDateText = (hd) => (uiLang() === 'en' ? hd.render('ashkenazi') : hd.renderGematriya());
 
@@ -148,6 +150,10 @@
     dedications: [],
     shiurim: [],
     texts: [],
+    shabbatot: {},
+    members: [],
+    needs: [],
+    graphics: [],
   };
 
   // דגלי תצוגה (config.display). ברירת המחדל כאן היא לבתי כנסת שאין להם את השדה בכלל.
@@ -418,10 +424,15 @@
     return body;
   }
 
+  let _loadedRaw = '';
   async function loadData() {
     const bundle = await fetchBundle();
     _version = bundle.version;
     const d = bundle.data || {};
+    // אותם נתונים כמו שכבר מוצגים: אין מה לטעון ואין מה לצייר מחדש
+    const raw = JSON.stringify([bundle.name, d]);
+    if (raw === _loadedRaw && !_previewMode) return false;
+    _loadedRaw = raw;
     const config = d['config'] || null;
     const rooms = d['rooms'] || { rooms: [] };
     const memorial = d['memorial'] || { entries: [] };
@@ -433,6 +444,10 @@
     state.dedications = Array.isArray(d.dedications?.entries) ? d.dedications.entries : [];
     state.shiurim = Array.isArray(d.shiurim?.entries) ? d.shiurim.entries : [];
     state.texts = Array.isArray(d.texts?.entries) ? d.texts.entries : [];
+    state.shabbatot = d.shabbatot && typeof d.shabbatot === 'object' ? d.shabbatot : {};
+    state.members = Array.isArray(d.members?.entries) ? d.members.entries : [];
+    state.needs = Array.isArray(d.needs?.entries) ? d.needs.entries : [];
+    state.graphics = Array.isArray(d.graphics?.entries) ? d.graphics.entries : [];
     if (!config) throw new Error('config missing');
     if (!config.synagogueName && bundle.name) config.synagogueName = bundle.name;
     state.config = config;
@@ -442,6 +457,7 @@
     state.announcements = announcements.entries || [];
     state.specialEvents = migrateSpecialTimes(specialTimes.entries || []);
     state.zmanimCalendar = (zmanimCal && zmanimCal.entries && typeof zmanimCal.entries === 'object') ? zmanimCal.entries : {};
+    return true;
   }
 
   // ---------- header / omer / parasha ----------
@@ -473,6 +489,35 @@
     } catch { return ''; }
   }
 
+  // מה שהגבאי רשם לשבת הזאת (לשונית "שבתות"): { note, speaker }
+  const shabbatInfo = (date) => state.shabbatot?.entries?.[localDateStr(date)] || {};
+  const speakerText = (date) => {
+    const name = String(shabbatInfo(date).speaker || '').trim();
+    return name ? `${String(state.shabbatot.prefix || '').trim()} ${name}`.trim() : '';
+  };
+
+  // מה מיוחד בשבת הזאת, ליד שם הפרשה: שבת מברכים, ראש חודש, ערב ר״ח, חנוכה וכו׳
+  // (display.parashaExtras), ואחריו הטקסט שהגבאי הוסיף לאותה שבת.
+  function parashaExtras(hd) {
+    const out = [];
+    if (flag('parashaExtras')) {
+      const evs = todayEvents(hd), next = hd.next();
+      const rc = (h) => h.getDate() === 30 || (h.getDate() === 1 && h.getMonth() !== 7);
+      const m = hd.getMonth(), d = hd.getDate();
+      const chanukah = evs.some(e => /^Chanukah: ([2-8] Candles|8th Day)/.test(e.getDesc()));
+      for (const e of evs) {
+        const f = e.getFlags();
+        if (f & (flags.SPECIAL_SHABBAT | flags.SHABBAT_MEVARCHIM | flags.ROSH_CHODESH | flags.CHAG | flags.CHOL_HAMOED)
+          || /^(Erev Pesach|Purim|Shushan Purim|Purim Katan|Shushan Purim Katan|Lag BaOmer|Tu BiShvat|Tu B'Av)$/.test(e.getDesc())) out.push(evText(e));
+      }
+      if (chanukah || (m === 9 && d === 25)) out.push(T('display.parasha.chanukah', 'שבת חנוכה'));
+      if (rc(next) && !rc(hd)) out.push(T('display.parasha.erevRC', 'ערב ראש חודש'));
+    }
+    const note = String(shabbatInfo(hd.greg()).note || '').trim();
+    if (note) out.push(note);
+    return [...new Set(out)];
+  }
+
   function renderHeader() {
     qs('#synagogue-name').textContent = state.config.synagogueName || '';
     const now = new Date(Date.now() + tzShift());
@@ -484,7 +529,8 @@
       ? `${dow}, ${now.toLocaleDateString('en-US', {day:'numeric', month:'long', year:'numeric'})}`
       : `יום ${dow}, ${now.toLocaleDateString('he-IL', {day:'numeric', month:'long', year:'numeric'})}`;
 
-    const parashaText = findParashaText(hdate);
+    const parashaText = [findParashaText(hdate), ...parashaExtras(hdate.getDay() === 6 ? hdate : hdate.onOrAfter(6))]
+      .filter(Boolean).join(' · ');
     qs('#parasha').textContent = parashaText;
     qs('.parasha-sep').style.display = parashaText ? '' : 'none';
 
@@ -513,6 +559,64 @@
     } catch { return []; }
   }
 
+  // החודש העברי הבא: [שנה, חודש]. השנה מתחלפת אחרי אלול (6), לא אחרי אדר
+  function nextHebMonth(hdate) {
+    const m = hdate.getMonth(), y = hdate.getFullYear();
+    return [m === 6 ? y + 1 : y, m === HDate.monthsInYear(y) ? 1 : m + 1];
+  }
+
+  // רגע המולד כשעון רגיל של בית הכנסת. המולד נמסר בשעון ירושלים הממוצע, שמקדים את
+  // שעון גריניץ׳ ב-2:20:56 (ולכן כ-21 דקות לפני שעון החורף של ישראל).
+  function moladDate(year, month) {
+    const molad = new Molad(year, month);
+    const rc = new HDate(1, month, year);
+    const g = rc.greg();
+    const back = (rc.getDay() - molad.getDow() + 7) % 7;
+    return shifted(new Date(Date.UTC(g.getFullYear(), g.getMonth(), g.getDate() - back,
+      molad.getHour(), molad.getMinutes(), molad.getChalakim() * 10 / 3) - (2 * 3600 + 20 * 60 + 56) * 1000));
+  }
+
+  // "המולד של חודש שבט: ליל שישי כ״ט טבת, בשעה 23:34" — רק בשבת מברכים
+  function moladText(shabbatHd) {
+    try {
+      if (!todayEvents(shabbatHd).some(e => e.getFlags() & flags.SHABBAT_MEVARCHIM)) return '';
+      const [y, m] = nextHebMonth(shabbatHd);
+      const at = moladDate(y, m);
+      // מהשקיעה זה כבר היום העברי הבא, ועד הבוקר עדיין "ליל"
+      const evening = at >= dayZmanim(at).sunset();
+      const night = evening || at.getHours() < 5;
+      let hd = new HDate(at);
+      if (evening) hd = hd.next();
+      const month = stripNikud(hebMonth(new HDate(1, m, y))), time = showT(fmtTime(at)), dow = dowName(hd.getDay());
+      return uiLang() === 'en'
+        ? `Molad ${new HDate(1, m, y).getMonthName()}: ${night ? 'eve of ' : ''}${dow}, ${hd.render('ashkenazi').replace(/,.*$/, '')}, ${time}`
+        : `המולד של חודש ${month}: ${night ? 'ליל' : 'יום'} ${dow} ${hebDay(hd.getDate())} ${stripNikud(hebMonth(hd))}, בשעה ${time}`;
+    } catch { return ''; }
+  }
+
+  // האם במוצאי השבת הזאת, בשעה hm, זמן קידוש לבנה: מ-3 או מ-7 ימים אחרי המולד
+  // (display.kiddushLevana) ועד חצי החודש. לא לפני מוצאי ט׳ באב ויום הכיפורים, ולא
+  // בליל יום טוב. רק במוצאי השבת הראשון שמתאים בחודש.
+  function kiddushLevanaOn(saturday, hm, first = true) {
+    const days = Number(state.config.display?.kiddushLevana) || 0;
+    const min = parseTime(hm);
+    if (!days || isNaN(min)) return false;
+    try {
+      const at = new Date(saturday); at.setHours(0, min, 0, 0);
+      const hd = new HDate(at).next();
+      const m = hd.getMonth(), d = hd.getDate();
+      if ((m === 5 || m === 7) && d <= 10) return false;
+      const molad = moladDate(hd.getFullYear(), m);
+      if (at < addMinutes(molad, days * 1440) || at > addMinutes(molad, 14 * 1440 + 18 * 60 + 22)) return false;
+      if (todayEvents(hd).some(e => e.getFlags() & flags.CHAG)) return false;
+      if (!first) return true;
+      const prev = new Date(saturday); prev.setDate(prev.getDate() - 7);
+      return !kiddushLevanaOn(prev, hm, false);
+    } catch { return false; }
+  }
+  const withLevana = (note, saturday, hm) =>
+    [note, kiddushLevanaOn(saturday, hm) ? T('display.kiddushLevana', 'קידוש לבנה') : ''].filter(Boolean).join(' · ');
+
   // מונחים: מחרוזות מוכנות להצגה
   function computeTodayItems(hdate) {
     const items = [];
@@ -532,11 +636,7 @@
       items.push({ text: evText(mevarchim) });
       try {
         // המולד של החודש הבא
-        const m = hdate.getMonth(), y = hdate.getFullYear();
-        const months = HDate.monthsInYear(y);
-        const nm = m === months ? 1 : m + 1;
-        const ny = m === months ? y + 1 : y;
-        const molad = new Molad(ny, nm);
+        const molad = new Molad(...nextHebMonth(hdate));
         const dow = dowName(molad.getDow());
         const hh = String(molad.getHour()).padStart(2, '0'), mm = String(molad.getMinutes()).padStart(2, '0');
         items.push({ text: T('display.molad', `המולד: יום ${dow}, ${hh}:${mm} ו-${molad.getChalakim()} חלקים`,
@@ -772,8 +872,7 @@
   }
 
   function renderZmanim() {
-    const tbody = qs('#zmanim-table tbody');
-    tbody.innerHTML = '';
+    const tbody = document.createElement('tbody');
     const displayed = state.config.displayedZmanim || {};
     const computed = computeZmanim();
     for (const def of ZMANIM_DEFS) {
@@ -785,14 +884,15 @@
       tr.innerHTML = `<td>${T(`display.zmanim.${def.key}`, def.label)}${mark}</td><td>${showT(r.time)}</td>`;
       tbody.appendChild(tr);
     }
-    updateAutoScroll(qs('.zmanim-card'));
+    commitHtml(qs('#zmanim-table tbody'), tbody, qs('.zmanim-card'));
   }
 
   // ---------- seamless loop scroll ----------
   // Clones the content once; animates translateY 0 -> -50% (one full content height)
   // infinitely, so as the original scrolls off the top the clone enters from the bottom.
   // מהירות הגלילה (או כיבוי) לפי block.scroll של הקובייה במסך: slow / fast / off.
-  const SCROLL_SPEED = { slow: 18, fast: 45 };   // פיקסלים לשנייה; ברירת המחדל 28
+  // בלי הגדרה לקובייה — ברירת המחדל של הלוח (design.scroll).
+  const SCROLL_SPEED = { slower: 10, slow: 18, normal: 28, fast: 45, faster: 70 };   // פיקסלים לשנייה
   // הלוח מצויר מחדש כל דקה. כדי שהגלילה לא תקפוץ להתחלה בכל ציור, זוכרים
   // מתי התחילה, וממשיכים מאותה נקודה כל עוד הגבהים לא השתנו.
   const _scrollPhase = new Map();
@@ -835,13 +935,31 @@
     return true;
   }
 
+  // כל הלוחות נמדדים מחדש — אחרי שינוי עיצוב, גופן שנטען או שינוי גודל חלון
+  function remeasure() {
+    document.querySelectorAll('#display-root .card').forEach(c => {
+      if (c.querySelector('.scroll-viewport') && !c.closest('[hidden]')) updateAutoScroll(c);
+    });
+  }
+
+  // הלוח מחושב מחדש כל דקה, אבל הדף משתנה רק כשהתוכן השתנה: החלפת אלמנטים באמצע
+  // גלילה נראית כמו קפיצה. "בעוד X דק׳" מתעדכן לבד (tickClocks) ולא נחשב שינוי.
+  const htmlSig = (el) => el.innerHTML.replace(/(data-at="\d+">)[^<]*/g, '$1');
+  function commitHtml(target, src, card) {
+    const sig = htmlSig(src);
+    if (target._sig === sig) return;
+    target._sig = sig;
+    target.replaceChildren(...src.childNodes);
+    updateAutoScroll(card);
+  }
+
   function updateAutoScroll(cardEl) {
     if (!cardEl) return;
     const viewport = cardEl.querySelector('.scroll-viewport');
     const inner = viewport && viewport.querySelector('.scroll-inner');
     if (!viewport || !inner) return;
     const wrap = cardEl.closest('.screen-block');
-    const mode = wrap?._block?.scroll;
+    const mode = wrap?._block?.scroll || state.config?.design?.scroll;
     const key = wrap?._block?.id || wrap?.dataset.type || cardEl.className;
 
     // Reset
@@ -884,15 +1002,21 @@
       }
       inner.setAttribute('data-cloned', '1');
 
-      const speed = SCROLL_SPEED[mode] || 28;
-      const duration = Math.max(ch / speed, 20 * 28 / speed);
+      // המרחק המדויק מתחילת התוכן לתחילת העותק שלו — בסוף הסיבוב התמונה זהה להתחלה
+      const loop = inner.querySelector(':scope > [data-clone="1"]').getBoundingClientRect().top
+        - inner.firstElementChild.getBoundingClientRect().top;
+      const base = SCROLL_SPEED[mode] || SCROLL_SPEED.normal;
+      const duration = Math.max(loop / base, 20 * 28 / base);
+      const speed = loop / duration;
       const prev = _scrollPhase.get(key);
       const now = performance.now();
-      let start = now;
-      if (prev && prev.duration === duration && prev.vh === vh) start = prev.start;
-      _scrollPhase.set(key, { start, duration, vh });
+      // ממשיכים מאותו פיקסל, גם אם התוכן, הגובה או המהירות השתנו מעט
+      const offset = prev ? (((now - prev.start) / 1000) * prev.speed) % prev.loop : 0;
+      const start = now - (offset % loop) / speed * 1000;
+      _scrollPhase.set(key, { start, speed, loop });
+      inner.style.setProperty('--loop', `${loop}px`);
       inner.style.animationDuration = `${duration}s`;
-      inner.style.animationDelay = `-${(((now - start) / 1000) % duration).toFixed(2)}s`;
+      inner.style.animationDelay = `-${(((now - start) / 1000) % duration).toFixed(3)}s`;
       inner.classList.add('scrolling');
     });
   }
@@ -971,6 +1095,12 @@
 
   // הטקסט הגולמי של רשומה יחסית: "45 דק׳ לפני הנץ החמה", "שעה אחרי צאת השבת"
   function relativeText(entry) {
+    if (uiLang() === 'en') {
+      const base = { candle: T('display.shabbat.candles', ''), havdalah: T('display.shabbat.havdalah', '') }[entry.base]
+        || T(`display.zmanim.${entry.base}`, entry.base || '');
+      const off = Number(entry.offset) || 0, abs = Math.abs(off);
+      return off ? `${abs % 60 ? `${abs} min` : `${abs / 60} hr`} ${off < 0 ? 'before' : 'after'} ${base}` : base;
+    }
     const label = BASE_LABELS[entry.base] || entry.base || '';
     const off = Number(entry.offset) || 0;
     if (!off) return label;
@@ -978,6 +1108,13 @@
     const amount = abs === 60 ? 'שעה' : abs % 60 === 0 ? `${abs / 60} שע׳` : `${abs} דק׳`;
     return `${amount} ${off < 0 ? 'לפני' : 'אחרי'} ${label}`;
   }
+
+  // המלל שבסוגריים ליד התפילה: הטקסט של הזמן היחסי (show:'both') ומה שהגבאי כתב (note)
+  const entryNote = (entry) => [
+    entry.type === 'relative' && entry.show === 'both' ? relativeText(entry) : '',
+    String(entry.note || '').trim(),
+  ].filter(Boolean).join(' · ');
+  const noteHtml = (note) => (note ? ` <span class="pnote">(${escapeText(note)})</span>` : '');
 
   function resolveTimeEntry(entry, dow, ctx, date) {
     if (entry == null) return null;
@@ -990,18 +1127,18 @@
       const d = baseTimeOf(entry.base, ctx, date);
       if (!d) return null;
       const shifted = roundToNearest(addMinutes(d, Number(entry.offset) || 0), Number(entry.round) || 0);
-      const out = { time: fmtTime(shifted), relative: true };
+      const out = { time: fmtTime(shifted), relative: true, note: entryNote(entry) };
       // show:'text' — על הלוח מופיע הטקסט הגולמי; השעה המחושבת משמשת רק למיון ול"התפילה הבאה"
       if (entry.show === 'text') out.label = relativeText(entry);
       return out;
     }
-    return entry.time ? { time: String(entry.time).trim() } : null;
+    return entry.time ? { time: String(entry.time).trim(), note: entryNote(entry) } : null;
   }
 
   function pushEntries(rows, list, group, dow, ctx, extra) {
     for (const entry of (list || [])) {
       const r = resolveTimeEntry(entry, dow, ctx, extra?.date);
-      if (r) rows.push({ group, time: r.time, relative: r.relative, label: r.label, ...extra });
+      if (r) rows.push({ group, time: r.time, relative: r.relative, label: r.label, note: r.note, ...extra });
     }
   }
 
@@ -1040,6 +1177,9 @@
     pushEntries(rows, room.shabbat.shacharit,           T('display.prayer.shacharitShab',  'שחרית שבת'),    6, ctx, SAT);
     pushEntries(rows, room.shabbat.mincha,              T('display.prayer.minchaShab',     'מנחה שבת'),     6, ctx, SAT);
     pushEntries(rows, room.shabbat.arvitMotzashOffsets, T('display.prayer.arvitMotzash',   'ערבית מוצ״ש'),  6, ctx, SAT);
+    for (const r of rows) {
+      if (r.group === T('display.prayer.arvitMotzash', 'ערבית מוצ״ש')) r.note = withLevana(r.note, ctx.saturday, r.time);
+    }
     pushCustom(rows, room, dow, ctx, date);
     return rows;
   }
@@ -1075,10 +1215,11 @@
             if (x.group !== t.label) return;
             x.time = r.time;
             x.relative = r.relative;
+            x.note = r.note;
             if (r.label) x.label = r.label; else delete x.label;
           });
         } else {
-          rows.push({ group: t.label, time: r.time, relative: r.relative, label: r.label, eventName: ev.name });
+          rows.push({ group: t.label, time: r.time, relative: r.relative, label: r.label, note: r.note, eventName: ev.name });
         }
       }
     }
@@ -1106,10 +1247,11 @@
   }
 
   function renderTefillot() {
-    const container = qs('#tefillot-rooms');
-    container.innerHTML = '';
+    const container = document.createElement('div');
+    const commit = () => commitHtml(qs('#tefillot-rooms'), container, qs('.tefillot-card'));
     if (!state.rooms.length) {
       container.innerHTML = '<div class="empty-state">לא הוגדרו חדרי תפילה</div>';
+      commit();
       return;
     }
 
@@ -1170,7 +1312,14 @@
     const next = flag('nextHighlight') ? nextMinyan() : null;
     const hidePast = flag('hidePast');
     const nowMin = now.getHours() * 60 + now.getMinutes();
+    // מי דורש בליל שבת — אחרי מנחה ולפני ערבית
+    let speaker = shabbatCtx ? speakerText(shabbatCtx.saturday) : '';
+    const addSpeaker = () => {
+      if (speaker) container.appendChild(Object.assign(document.createElement('div'), { className: 'speaker-line', textContent: speaker }));
+      speaker = '';
+    };
     for (const [group, minyans] of groups) {
+      if (prayerOrderIdx(group) >= 2) addSpeaker();
       minyans.sort((a, b) => parseTime(a.time) - parseTime(b.time));
       const visible = hidePast ? minyans.filter(m => !(parseTime(m.time) < nowMin && (m.day == null || m.day === dow))) : minyans;
       if (!visible.length) continue;
@@ -1182,16 +1331,17 @@
         const isPast = flag('nextHighlight') && !isNaN(mins) && mins < nowMin && (m.day == null || m.day === dow);
         const badge = isNext ? untilBadge(parseHM(next.time)) : '';
         const shown = m.label ? `<span class="ptime-text">${m.label}</span>` : (showT(m.time) || '—');
-        return `<tr class="${isNext ? 'next-minyan' : isPast ? 'past-minyan' : ''}"><td class="ptime">${shown}${badge}</td>${showRoomCol ? `<td class="proom">${m.roomName}</td>` : ''}</tr>`;
+        return `<tr class="${isNext ? 'next-minyan' : isPast ? 'past-minyan' : ''}"><td class="ptime">${shown}${badge}${noteHtml(m.note)}</td>${showRoomCol ? `<td class="proom">${m.roomName}</td>` : ''}</tr>`;
       }).join('');
       block.innerHTML = `<h3>${group}</h3><table><tbody>${rowsHtml}</tbody></table>`;
       container.appendChild(block);
     }
+    addSpeaker();
     if (!container.querySelector('.prayer-block')) {
       container.insertAdjacentHTML('beforeend', '<div class="empty-state">אין עוד תפילות היום</div>');
     }
 
-    updateAutoScroll(qs('.tefillot-card'));
+    commit();
   }
 
   // כל המניינים של היום (או של date), שטוחים — לחישוב "התפילה הבאה".
@@ -1271,9 +1421,8 @@
   }
 
   function renderMemorial() {
-    const list = qs('#memorial-list');
+    const list = document.createElement('ul');
     const card = qs('#memorial-card');
-    list.innerHTML = '';
     if (!state.memorial.length) { card.style.display = 'none'; return; }
     card.style.display = '';
     const today = getEffectiveHDate();
@@ -1299,7 +1448,7 @@
       `;
       list.appendChild(li);
     }
-    updateAutoScroll(qs('.memorial-card'));
+    commitHtml(qs('#memorial-list'), list, card);
   }
 
   function renderAnnouncements() {
@@ -1315,13 +1464,16 @@
     container.style.display = 'block';
     const text = active.map(a => a.text).join('   •   ');
     if (ticker.textContent !== text) ticker.textContent = text;
-    requestAnimationFrame(fitTicker);
+    requestAnimationFrame(() => fitTicker());
   }
 
   // מהירות קבועה ולא זמן קבוע: עם 30 שניות לסיבוב, כל הודעה שנוספה האיצה את הפס.
   // מילה חוצה את הפס בכ-20 שניות, וההשהיה השלילית מתחילה כשחצי הפס כבר מלא —
   // אחרת אחרי כל החלפת מסך הוא נשאר ריק עד שהטקסט נכנס מהקצה
-  function fitTicker() {
+  // restarted — הפס הועבר לקובייה אחרת והאנימציה התחילה מההתחלה: ממשיכים מאותו מקום
+  const TICKER_SPEED = { slower: 0.4, slow: 0.65, normal: 1, fast: 1.5, faster: 2.2 };
+  let _tickerStart = null;
+  function fitTicker(restarted = false) {
     const container = qs('#announcements-container');
     const ticker = qs('#announcements-ticker');
     const cw = container && container.clientWidth;
@@ -1331,12 +1483,21 @@
     const fits = range.getBoundingClientRect().width <= cw * 0.96;
     container.classList.toggle('fits', fits);
     if (fits) return;
-    const speed = cw / 20;
-    const dur = `${(ticker.scrollWidth / speed).toFixed(1)}s`;
-    if (ticker.style.animationDuration !== dur) {
+    const mode = container.closest('.screen-block')?._block?.scroll || state.config?.design?.tickerSpeed;
+    const speed = cw / 20 * (TICKER_SPEED[mode] || 1);
+    const secs = Number((ticker.scrollWidth / speed).toFixed(1)), dur = `${secs}s`;
+    const changed = ticker.style.animationDuration !== dur;
+    if (!changed && !restarted) return;
+    const now = performance.now() / 1000;
+    if (changed || _tickerStart == null) {
+      _tickerStart = now - cw * 0.5 / speed;
+      // אנימציה שכבר רצה ממשיכה לספור מתחילתה; מתחילים אותה מחדש כדי שההשהיה תהיה מדויקת
+      ticker.style.animationName = 'none';
+      void ticker.offsetWidth;
+      ticker.style.animationName = '';
       ticker.style.animationDuration = dur;
-      ticker.style.animationDelay = `-${(cw * 0.5 / speed).toFixed(1)}s`;
     }
+    ticker.style.animationDelay = `-${((now - _tickerStart) % secs).toFixed(2)}s`;
   }
 
   const showUpcoming = () => !state.config || !state.config.display || state.config.display.showUpcoming !== false;
@@ -1418,8 +1579,19 @@
         root.style.setProperty(`--font-${part.id}`, f ? f.sample : '');
       }
       root.style.setProperty('--fs', String(d.scale || 1));
+      root.style.setProperty('--fs-base', String(d.scale || 1));   // לקובייה עם גודל משלה
+      // כותרות הקוביות (--ts) ושם בית הכנסת (--hs), ביחס לגודל הטקסט
+      for (const [v, n] of [['--ts', d.titleScale], ['--hs', d.headerScale]]) {
+        root.style.setProperty(v, String(n || 1));
+        root.style.setProperty(`${v}-base`, String(n || 1));
+      }
     }
     applyDensity();
+    let css = document.getElementById('custom-css');
+    if (!css) { css = Object.assign(document.createElement('style'), { id: 'custom-css' }); document.head.appendChild(css); }
+    let customCss = d.customCss || '';
+    for (const [url, uri] of Object.entries(_offline?.media || {})) customCss = customCss.split(url).join(uri);
+    if (css.textContent !== customCss) css.textContent = customCss;
 
     // לוגו בכותרת (במצב מסכים קוביית לוגו נפרדת מסתירה אותו דרך body.logo-block)
     // התמונה נוצרת רק כשיש לוגו להציג
@@ -1505,7 +1677,7 @@
   function fitFont(el, wrap, wFrac, hFrac) {
     const w = wrap.clientWidth, h = wrap.clientHeight;
     if (!w || !h) return;
-    el.style.fontSize = `${Math.max(12, Math.min(w * wFrac, h * hFrac))}px`;
+    el.style.fontSize = `${Math.max(12, Math.min(w * wFrac, h * hFrac) * (Number(wrap._block?.scale) || 1))}px`;
   }
 
   // גופן נוסף שנטען רק כשקובייה צריכה אותו (למשל שעון "לד")
@@ -1592,7 +1764,8 @@
       const { card, body } = mkCard('date', cardTitle(block, ''));
       const hdate = getEffectiveHDate();
       const now = new Date(Date.now() + tzShift());
-      const par = findParashaText(hdate);
+      const par = [findParashaText(hdate), ...parashaExtras(hdate.getDay() === 6 ? hdate : hdate.onOrAfter(6))]
+        .filter(Boolean).map(escapeText).join(' · ');
       body.innerHTML = `<div class="d-heb">${hebDateText(hdate)}</div>
         <div class="d-greg">${dowName(now.getDay())}, ${now.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'long', year: 'numeric' })}</div>
         ${par ? `<div class="d-parasha">${stripNikud(par)}</div>` : ''}`;
@@ -1616,8 +1789,9 @@
         const ctx = computeShabbatContext();
         const shabbatHd = new HDate(ctx.saturday);
         const par = findParashaText(shabbatHd);
-        const special = todayEvents(shabbatHd).filter(e => e.getFlags() & (flags.SPECIAL_SHABBAT | flags.CHAG | flags.ROSH_CHODESH))
-          .map(e => stripNikud(e.render('he'))).slice(0, 2);
+        const special = [...(flag('parashaExtras') ? [] : todayEvents(shabbatHd)
+          .filter(e => e.getFlags() & (flags.SPECIAL_SHABBAT | flags.CHAG | flags.ROSH_CHODESH))
+          .map(e => stripNikud(e.render('he'))).slice(0, 2)), ...parashaExtras(shabbatHd).map(escapeText)];
         const rows = [];
         // השעה המלאה של רשומה ביום שישי / בשבת — להדגשת התפילה הבאה
         const at = (dow, hm) => {
@@ -1637,14 +1811,20 @@
               const r = resolveTimeEntry(e, dow, ctx, dow === 5 ? ctx.friday : ctx.saturday);
               if (!r) continue;
               perRoom.add(room);
-              found.push({ label, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
+              const note = key === 'arvitMotzashOffsets' ? withLevana(r.note, ctx.saturday, r.time) : r.note;
+              found.push({ label, note, room: room.name, shown: r.label || showT(r.time), at: at(dow, r.time) });
             }
           }
           rows.push(...found.sort((a, b) => (a.at || 0) - (b.at || 0)));
         };
         const addFixed = (label, d) => rows.push({ label, shown: showT(fmtTime(d)), at: d });
-        add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), 'minchaErevOffsets', 5);
+        // לפי הדקה המוצגת: שני זמנים באותה דקה נשארים בסדר שבו נוספו
+        const byMinute = (a, b) => Math.floor((+a.at || 0) / 60000) - Math.floor((+b.at || 0) / 60000);
         addFixed(T('display.shabbat.candles', 'הדלקת נרות'), ctx.candle);
+        add(T('display.prayer.minchaErev', 'מנחה ערב שבת'), 'minchaErevOffsets', 5);
+        rows.sort(byMinute);   // יש מתפללים מנחה אחרי ההדלקה
+        const speaker = speakerText(ctx.saturday);
+        if (speaker) rows.push({ speaker });
         add(T('display.prayer.arvitLeil', 'ערבית ליל שבת'), 'arvitLeil', 5);
         add(T('display.prayer.shacharit', 'שחרית'), 'shacharit', 6);
         add(T('display.prayer.mincha', 'מנחה'), 'mincha', 6);
@@ -1653,7 +1833,7 @@
         addFixed(T('display.shabbat.havdalah', 'צאת השבת'), ctx.havdalah);
         if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
         add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
-        rows.push(...rows.splice(motzash).sort((a, b) => (a.at || 0) - (b.at || 0)));
+        rows.push(...rows.splice(motzash).sort(byMinute));
 
         // התפילה הבאה — רק בשישי ובשבת, כשהזמנים הם של היום עצמו
         const now = new Date(Date.now() + tzShift());
@@ -1665,13 +1845,14 @@
           : null;
         const cls = (r) => !live ? '' : r === next ? 'next-minyan' : (r.at && r.at < now ? 'past-minyan' : '');
         const badge = (r) => r === next ? untilBadge(r.at) : '';
-        const name = (r) => r.label + (r.room && perRoom.size > 1 ? ` <small class="sh-room">${escapeText(r.room)}</small>` : '');
+        const name = (r) => r.label + (r.room && perRoom.size > 1 ? ` <small class="sh-room">${escapeText(r.room)}</small>` : '') + noteHtml(r.note);
 
         const parLine = [par && stripNikud(par), ...special].filter(Boolean).join(' · ');
-        const parHtml = parLine ? `<div class="sh-parasha">${parLine}</div>` : '';
+        const molad = flag('moladTime') ? moladText(shabbatHd) : '';
+        const parHtml = (parLine ? `<div class="sh-parasha">${parLine}</div>` : '') + (molad ? `<div class="sh-molad">${molad}</div>` : '');
         const rowsHtml = block.rows === 'zmanim'
-          ? `<table class="sh-table"><tbody>${rows.map(r => `<tr class="${cls(r)}"><td>${name(r)}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
-          : rows.map(r => `<div class="sh-row ${cls(r)}"><span>${name(r)}${badge(r)}</span><b>${r.shown}</b></div>`).join('');
+          ? `<table class="sh-table"><tbody>${rows.map(r => r.speaker ? `<tr class="speaker-line"><td colspan="2">${escapeText(r.speaker)}</td></tr>` : `<tr class="${cls(r)}"><td>${name(r)}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
+          : rows.map(r => r.speaker ? `<div class="speaker-line">${escapeText(r.speaker)}</div>` : `<div class="sh-row ${cls(r)}"><span>${name(r)}${badge(r)}</span><b>${r.shown}</b></div>`).join('');
         if (block.fixedParasha !== false && parHtml) {
           card.querySelector('.blk-viewport').insertAdjacentHTML('beforebegin', parHtml);
           body.innerHTML = rowsHtml;
@@ -1753,12 +1934,16 @@
           const r = resolveTimeEntry(s, dayIdx, ctx, date);
           // שיעור בלי שעה עדיין מוצג, כפי שהיה קודם — רק בלי שעה לצדו
           if (!r) return s.type === 'relative' ? null : { ...s, time: '', shown: '' };
-          return { ...s, time: r.time, shown: r.label || showT(r.time) };
+          // שעת סיום (רשות): "09:15–13:00". לטקסט גולמי ("אחרי מנחה") מוסיפים "עד 13:00"
+          const end = /^\d{1,2}:\d{2}$/.test(s.endTime || '') ? showT(s.endTime) : '';
+          const start = r.label || showT(r.time);
+          return { ...s, time: r.time, note: r.note, shown: !end ? start
+            : r.label ? `${start} ${T('display.shiurim.until', `עד ${end}`, { time: end })}` : `${start}–${end}` };
         })
         .filter(Boolean)
         .sort((a, b) => parseTime(a.time) - parseTime(b.time));
       const row = (s) => `<div class="sr-row"><span class="sr-time">${escapeText(s.shown || '')}</span><span class="sr-title">${escapeText(s.title)}</span>
-        ${(s.lecturer || s.place) ? `<span class="sr-meta">${[s.lecturer, s.place].filter(Boolean).map(escapeText).join(' · ')}</span>` : ''}</div>`;
+        ${(s.lecturer || s.place || s.note) ? `<span class="sr-meta">${[s.lecturer, s.place, s.note].filter(Boolean).map(escapeText).join(' · ')}</span>` : ''}</div>`;
       const nextDay = new Date(now); nextDay.setDate(now.getDate() + 1);
       const today = list(dow), tomorrow = list((dow + 1) % 7, nextDay);
       let html = '';
@@ -1810,6 +1995,43 @@
       }
       wrap.appendChild(card);
     },
+    contact(block, wrap) {
+      const inline = block.h <= 2;
+      const { card, body } = mkCard('contact', inline ? '' : cardTitle(block, T('display.card.contact', 'פרטי בית הכנסת')), inline ? 'blk-inline' : '', true);
+      const c = state.config.contact || {};
+      const rows = [
+        [T('display.contact.address', 'כתובת'), c.address, false],
+        [T('display.contact.hotline', 'קו הודעות וצינתוקים'), c.hotline, true],
+        [T('display.contact.phone', 'טלפון'), c.phone, true],
+        [T('display.contact.email', 'מייל'), c.email, true],
+        ...(c.funds || []).map(f => [
+          [T('display.contact.fund', 'נדרים פלוס'), String(f.name || '').trim()].filter(Boolean).join(' · '), f.number, true]),
+      ].filter(r => String(r[1] || '').trim());
+      body.innerHTML = rows.map(([label, value, ltr]) =>
+        `<div class="ct-row"><span class="ct-label">${escapeText(label)}</span><b${ltr ? ' dir="ltr"' : ''}>${escapeText(value)}</b></div>`).join('')
+        || `<div class="blk-empty">${escapeText(T('display.contact.empty', 'לא הוזנו פרטים'))}</div>`;
+      wrap.appendChild(card);
+    },
+    needs(block, wrap) {
+      const { card, body } = mkCard('needs', cardTitle(block, T('display.card.needs', 'בקשות לתרומה')), '', true);
+      const items = state.needs.filter(n => n && String(n.title || '').trim());
+      body.innerHTML = items.map(n => `<div class="nd-row"><span class="nd-title">${escapeText(n.title)}</span>
+        ${n.amount ? `<b class="nd-amount">${escapeText(n.amount)}</b>` : ''}${n.note ? `<span class="nd-note">${escapeText(n.note)}</span>` : ''}</div>`).join('')
+        || `<div class="blk-empty">${escapeText(T('display.needs.empty', 'אין בקשות כרגע'))}</div>`;
+      wrap.appendChild(card);
+    },
+    members(block, wrap) {
+      const { card, body } = mkCard('members', cardTitle(block, T('display.card.members', 'חברי בית הכנסת')), '', true);
+      const today = localDateStr(), since = now();
+      since.setDate(since.getDate() - 30);
+      const isNew = (m) => !!m.joined && m.joined >= localDateStr(since) && m.joined <= today;
+      const items = state.members.filter(m => m && String(m.name || '').trim())
+        .sort((a, b) => (isNew(b) - isNew(a)) || a.name.localeCompare(b.name, 'he'));
+      body.innerHTML = items.length
+        ? `<div class="mb-grid">${items.map(m => `<span class="mb-name${isNew(m) ? ' mb-new' : ''}">${escapeText(m.name)}${isNew(m) ? ` <small>${escapeText(T('display.members.new', 'חדש'))}</small>` : ''}</span>`).join('')}</div>`
+        : `<div class="blk-empty">${escapeText(T('display.members.empty', 'לא הוזנו חברים'))}</div>`;
+      wrap.appendChild(card);
+    },
     countdown(block, wrap) {
       const { card, body } = mkCard('countdown', cardTitle(block, ''));
       body.innerHTML = '<div class="cd-label"></div><div class="cd-name"></div><div class="cd-time"></div><div class="cd-at"></div>';
@@ -1830,6 +2052,40 @@
     const today = localDateStr();
     return state.dedications.filter(d => d && d.text &&
       (!d.startDate || d.startDate <= today) && (!d.endDate || d.endDate >= today));
+  }
+
+  // ---------- גרפיקות חופשיות (HTML/CSS/SVG) ----------
+  // רצות ב-iframe סגור בלי סקריפטים. {{candles}} וכדומה מוחלפים בערכים של הלוח,
+  // והמסמך נטען מחדש רק כשהוא באמת השתנה.
+  function graphicValues() {
+    const hd = getEffectiveHDate(), ctx = computeShabbatContext(), sat = new HDate(ctx.saturday);
+    const next = nextMinyan() || firstMinyanTomorrow();
+    const c = state.config.contact || {};
+    const out = {
+      shul_name: state.config.synagogueName, hebrew_date: hebDateText(hd),
+      gregorian_date: now().toLocaleDateString(uiLocale(), { day: 'numeric', month: 'long', year: 'numeric' }),
+      weekday: dowName(now().getDay()), parasha: stripNikud(findParashaText(sat)), parasha_extras: parashaExtras(sat).join(' · '),
+      candles: showT(fmtTime(ctx.candle)), havdalah: showT(fmtTime(ctx.havdalah)), havdalah_rt: showT(fmtTime(ctx.havdalahRT)),
+      molad: moladText(sat), speaker: speakerText(ctx.saturday), omer: stripNikud(findOmerText(hd)),
+      next_prayer: next?.group, next_prayer_time: next && showT(next.time),
+      address: c.address, hotline: c.hotline, phone: c.phone, email: c.email,
+    };
+    for (const [k, v] of Object.entries(zmanimOn())) out[`zman_${k}`] = showT(v.time);
+    return out;
+  }
+  function refreshGraphics() {
+    const frames = _stage ? _stage.querySelectorAll('.graphic-frame') : [];
+    if (!frames.length) return;
+    let values = {};
+    try { values = graphicValues(); } catch (e) { console.error('graphic', e); }
+    const cs = getComputedStyle(document.body);
+    const vars = Object.fromEntries(['--bg', '--bg-card', '--text', '--text-dim', '--accent', '--accent-2', '--border'].map(v => [v, cs.getPropertyValue(v).trim()]));
+    for (const f of frames) {
+      const g = state.graphics.find(x => x.id === f.closest('.screen-block')?._block?.graphicId);
+      let doc = P.graphicDoc(g, values, vars, uiLang() === 'en' ? 'ltr' : 'rtl');
+      for (const [url, uri] of Object.entries(_offline?.media || {})) doc = doc.split(url).join(uri);
+      if (f._doc !== doc) { f._doc = doc; f.srcdoc = doc; }
+    }
   }
 
   // ---------- שעונים וספירה לאחור — כל שנייה ----------
@@ -1892,19 +2148,30 @@
   }
 
   // ---------- ציור מחדש של קוביות דינמיות ----------
-  function rerenderBlocks(types) {
+  // קובייה שהתוכן שלה לא השתנה לא נבנית מחדש. force — כשמה שהשתנה הוא הגופן או הגודל
+  function blockSig(type, block) {
+    const probe = document.createElement('div');
+    probe._block = block;
+    try { _blockRenderers[type](block, probe); } catch { return null; }
+    return htmlSig(probe);
+  }
+  function rerenderBlocks(types, force = false) {
     if (!_stage) return;
     for (const wrap of _stage.querySelectorAll('.screen-block')) {
       const type = wrap.dataset.type;
       if (!_blockRenderers[type] || (types && !types.includes(type))) continue;
       const block = wrap._block || { type, h: 5 };
+      const sig = blockSig(type, block);
+      if (!force && sig !== null && sig === wrap._sig) continue;
+      wrap._sig = sig;
       wrap.innerHTML = '';
       try { _blockRenderers[type](block, wrap); } catch (e) { console.error('block', type, e); }
       updateAutoScroll(wrap.querySelector('.blk'));
     }
   }
   function renderDynamicBlocks() {
-    rerenderBlocks(['date', 'shabbat', 'today', 'learning', 'shiurim', 'omer', 'weather']);
+    rerenderBlocks(['date', 'shabbat', 'today', 'learning', 'shiurim', 'omer', 'weather', 'contact', 'needs', 'members']);
+    refreshGraphics();
   }
 
   // ---------- לימוד יומי: הספרייה נטענת רק כשצריך ----------
@@ -2146,6 +2413,13 @@
       wrap.style.height = `${(block.h / GRID.rows) * 100}%`;
 
       if (typeof block.opacity === 'number') wrap.style.opacity = String(block.opacity);
+      const scale = Number(block.scale) || 1;
+      if (scale !== 1) wrap.style.setProperty('--fs', `calc(var(--fs-base, 1) * ${scale})`);
+      const titleScale = Number(block.titleScale) || 1;
+      if (titleScale !== 1) {
+        const v = block.type === 'header' ? '--hs' : '--ts';
+        wrap.style.setProperty(v, `calc(var(${v}-base, 1) * ${titleScale})`);
+      }
       if (block.floating) { wrap.style.zIndex = '5'; wrap.style.pointerEvents = 'none'; }
 
       for (const part of window.SB_PRESETS?.blockFonts(block.type) || []) {
@@ -2159,7 +2433,15 @@
       _stage.appendChild(wrap);
       if (_blockRenderers[block.type]) {
         try { _blockRenderers[block.type](block, wrap); } catch (e) { console.error('block', block.type, e); }
+        wrap._sig = blockSig(block.type, block);
         updateAutoScroll(wrap.querySelector('.blk'));
+      } else if (block.type === 'graphic') {
+        const f = document.createElement('iframe');
+        f.className = 'graphic-frame';
+        f.setAttribute('sandbox', '');   // בלי סקריפטים ובלי גישה ללוח
+        f.title = 'גרפיקה';
+        wrap.appendChild(f);
+        refreshGraphics();
       } else if (block.type === 'media') {
         wrap.appendChild(buildMediaWindow(block));
       } else if (block.type === 'logo') {
@@ -2189,7 +2471,7 @@
 
     startMediaRotation();
     startRotation();
-    requestAnimationFrame(fitTicker);   // הפס עבר לקובייה ברוחב אחר
+    requestAnimationFrame(() => fitTicker(true));   // הפס עבר לקובייה ברוחב אחר
   }
 
   // ---------- חלון המודעות ----------
@@ -2264,7 +2546,7 @@
 
   async function refreshAll() {
     try {
-      await loadData();
+      if (!await loadData()) { lightRefresh(); return; }
     } catch (e) {
       // הטעינה נכשלה — ממשיכים להציג את מה שכבר טעון
       console.error('load failed', e);
@@ -2359,10 +2641,10 @@
         ? event.data.design
         : event.data;
       const design = { ...(_preview.design || {}) };
-      for (const k of ['preset', 'theme', 'style', 'layout', 'font', 'accent', 'backgroundImage', 'backgroundFit']) {
+      for (const k of ['preset', 'theme', 'style', 'layout', 'font', 'accent', 'backgroundImage', 'backgroundFit', 'density', 'scroll', 'tickerSpeed', 'customCss']) {
         if (typeof incoming[k] === 'string') design[k] = incoming[k];
       }
-      for (const k of ['backgroundOverlay', 'backgroundBlur', 'scale']) {
+      for (const k of ['backgroundOverlay', 'backgroundBlur', 'scale', 'titleScale', 'headerScale']) {
         if (typeof incoming[k] === 'number') design[k] = incoming[k];
       }
       if (incoming.logo && typeof incoming.logo === 'object') design.logo = incoming.logo;
@@ -2374,7 +2656,8 @@
       if (!state.config) return;   // הטעינה הראשונה תחיל
       applyPreviewOverrides();
       applyDesign();
-      if (incoming.font || incoming.fonts) rerenderBlocks(['clock', 'date', 'countdown']);   // הגודל נמדד לפי הגופן
+      if (incoming.font || incoming.fonts) rerenderBlocks(['clock', 'date', 'countdown'], true);   // הגודל נמדד לפי הגופן
+      remeasure(); fitTicker(); refreshGraphics();
       safe('upcoming', renderUpcoming);
       // הלוגו, השפה והזמנים יושבים בתוך קוביות — מציירים מחדש כדי שהשינוי ייראה
       if (incoming.logo || event.data.display || event.data.location) { applyScreens(); lightRefresh(); }
@@ -2384,6 +2667,7 @@
     if (event.data.type === 'PREVIEW_SCREENS') {
       _previewMode = true;
       if (event.data.screens) _preview.screens = event.data.screens;
+      if (event.data.graphics) state.graphics = event.data.graphics;
       if (event.data.mediaPlaylist) _preview.mediaPlaylist = event.data.mediaPlaylist;
       if (typeof event.data.screenIndex === 'number') _preview.screenIndex = event.data.screenIndex;
       if (!state.config) return;
@@ -2393,7 +2677,13 @@
   });
 
   // גודל השעון נקבע לפי רוחב הטקסט, וגופן שנטען אחרי הציור רחב או צר מהגופן הזמני
-  document.fonts?.addEventListener?.('loadingdone', () => { rerenderBlocks(['clock', 'date', 'countdown']); fitTicker(); });
+  document.fonts?.addEventListener?.('loadingdone', () => { rerenderBlocks(['clock', 'date', 'countdown'], true); remeasure(); fitTicker(); });
+
+  let _resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(() => { rerenderBlocks(null, true); remeasure(); fitTicker(); }, 300);
+  });
 
   document.addEventListener('DOMContentLoaded', async () => {
     await refreshAll();

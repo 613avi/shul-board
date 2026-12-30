@@ -87,6 +87,12 @@ window.Api = (() => {
     saveSection: async (section, data) => demo ? demoSave(section, data)
       : call(`/api/data/${encodeURIComponent(section)}`, { method: 'PUT', body: j(data) }),
 
+    // ---- עוזרי AI ----
+    assistants: () => call('/api/assistants'),
+    connectAssistant: (name) => call('/api/assistants', { method: 'POST', body: j({ name }) }),
+    disconnectAssistant: (id) => call(`/api/assistants?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    restoreChange: (id) => call('/api/assistants', { method: 'POST', body: j({ restore: id }) }),
+
     // ---- מדיה ----
     listMedia: () => call('/api/media'),
     uploadMedia: (file, onProgress) => {

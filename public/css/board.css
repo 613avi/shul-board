@@ -57,7 +57,7 @@ body.logo-block .header-logo { display: none; }
 #display-root[data-layout^="sidebar"] .header-logo { max-width: 80%; }
 .display-header h1 {
     font-family: 'Frank Ruhl Libre', serif;
-    font-size: calc(var(--fs, 1) * clamp(2rem, 3.5vw, 3.5rem));
+    font-size: calc(var(--fs, 1) * var(--hs, 1) * clamp(2rem, 3.5vw, 3.5rem));
     font-weight: 900;
     color: var(--accent);
     margin: 0;
@@ -138,7 +138,7 @@ body.logo-block .header-logo { display: none; }
     padding-bottom: 0.6rem;
     border-bottom: 2px solid var(--accent);
     color: var(--accent);
-    font-size: calc(var(--fs, 1) * clamp(1.4rem, 2vw, 2.2rem));
+    font-size: calc(var(--fs, 1) * var(--ts, 1) * clamp(1.4rem, 2vw, 2.2rem));
     font-weight: 700;
     font-family: 'Frank Ruhl Libre', serif;
     flex: 0 0 auto;
@@ -161,10 +161,11 @@ body.logo-block .header-logo { display: none; }
 }
 @keyframes sz-scroll-up {
     0%   { transform: translate3d(0, 0, 0); }
-    100% { transform: translate3d(0, -50%, 0); }
+    100% { transform: translate3d(0, calc(-1 * var(--loop, 50%)), 0); }
 }
-/* A visual gap between the original content and its clone so transition is smooth */
-.scroll-inner[data-cloned="1"] > [data-clone="1"] {
+/* רווח בין סוף התוכן לתחילת העותק שלו. ברשימה (UL) יש עותק לכל שורה, והרווח רק לפני
+   הראשון. --loop נמדד עד תחילת העותק, ולכן הסיבוב נסגר בלי קפיצה */
+.scroll-inner[data-cloned="1"] > [data-clone="1"]:not([data-clone="1"] ~ [data-clone="1"]) {
     margin-top: 1rem;
 }
 
@@ -1133,13 +1134,13 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
     background: var(--bg-card);
 }
 #display-root[data-style="bold"] .card h2 {
-    font-size: calc(var(--fs, 1) * clamp(1.7rem, 2.6vw, 2.8rem));
+    font-size: calc(var(--fs, 1) * var(--ts, 1) * clamp(1.7rem, 2.6vw, 2.8rem));
     border-bottom: 0; letter-spacing: 0.02em; margin-bottom: 0.6rem;
 }
 #display-root[data-style="bold"] .zmanim-card table,
 #display-root[data-style="bold"] .blk-shabbat .sh-table,
 #display-root[data-style="bold"] .tefillot-card table { font-size: calc(var(--fs, 1) * clamp(1.15rem, 1.7vw, 1.9rem)); }
-#display-root[data-style="bold"] .display-header h1 { font-size: calc(var(--fs, 1) * clamp(2.4rem, 4.2vw, 4.4rem)); }
+#display-root[data-style="bold"] .display-header h1 { font-size: calc(var(--fs, 1) * var(--hs, 1) * clamp(2.4rem, 4.2vw, 4.4rem)); }
 #display-root[data-style="bold"] #current-time { font-weight: 900; }
 #display-root[data-style="bold"] .announcements-container { border-radius: 4px; }
 
@@ -1292,7 +1293,7 @@ body[data-theme="parchment"] #display-root[data-style="glass"] .card {
 #display-root[data-font-titles] :is(h1, h2, h3, .sh-parasha, .cd-name, .d-heb, .d-parasha, .tx-title) { font-family: var(--font-titles) !important; }
 #display-root[data-font-times] :is(.ptime, .zmanim-card td:last-child, .sh-table td:last-child, .sh-row b, .shabbat-shared b, .sr-time, .cd-time, .cd-at) { font-family: var(--font-times) !important; }
 #display-root[data-font-clock] :is(.clock, .clock *, .blk-clock:not(.face-seven) .big-time, .blk-clock .bt-date, .blk-clock svg .num) { font-family: var(--font-clock) !important; }
-#display-root[data-font-text] :is(.tx-body, .dd-type, .dd-text, .dd-by, .mentions-bar, .mention, .announcements-container, #announcements-ticker, #memorial-list, #memorial-list *, .sr-title, .sr-meta, .td-item, .ln-name, .ln-val, .om-text, .display-footer) { font-family: var(--font-text) !important; }
+#display-root[data-font-text] :is(.tx-body, .dd-type, .dd-text, .dd-by, .mentions-bar, .mention, .announcements-container, #announcements-ticker, #memorial-list, #memorial-list *, .sr-title, .sr-meta, .ct-label, .ct-row b, .nd-title, .nd-amount, .nd-note, .mb-name, .speaker-line, .sh-molad, .td-item, .ln-name, .ln-val, .om-text, .display-footer) { font-family: var(--font-text) !important; }
 /* קוביות עם גופן משלהן. המזהה הכפול — כדי לגבור על כללי "טקסט" ו"שעות" שלמעלה. */
 #display-root#display-root[data-font-dedications] .blk-dedications :is(.dd-type, .dd-text, .dd-by) { font-family: var(--font-dedications) !important; }
 #display-root#display-root[data-font-shiurim] .blk-shiurim :is(.sr-day, .sr-row, .sr-row *) { font-family: var(--font-shiurim) !important; }

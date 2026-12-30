@@ -33,6 +33,8 @@ export async function snapshotLook(env, shulId) {
   const config = normalize('config', get('config') || DEFAULTS.config);
   const screens = normalize('screens', get('screens') || DEFAULTS.screens);
   const design = { ...config.design };
+  delete design.customCss;          // קוד עיצוב חופשי לא עובר ללוחות של אחרים
+  for (const sc of screens.screens || []) sc.blocks = (sc.blocks || []).filter(b => b.type !== 'graphic');
   delete design.logo;               // הלוגו הוא זהות של בית הכנסת, לא חלק מהמראה
   // גופן שהועלה שייך לבית הכנסת שהעלה אותו; בתבנית המקום חוזר לגופן הרגיל
   const own = (id) => typeof id === 'string' && id.startsWith('up-');

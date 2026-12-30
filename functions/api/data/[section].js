@@ -1,5 +1,6 @@
-import { json, bad, now, requireAuth, SECTIONS, DEFAULTS, logAudit } from '../../_shared.js';
-import { normalize, prepareForSave } from '../../_migrations.js';
+import { json, bad, requireAuth, SECTIONS, DEFAULTS } from '../../_shared.js';
+import { normalize } from '../../_migrations.js';
+import { saveSection, StoreError } from '../../_store.js';
 
 // קריאה/כתיבה של מקטע הגדרות אחד של בית הכנסת המחובר.
 
@@ -33,30 +34,11 @@ export async function onRequestPut({ request, env, params }) {
   let data;
   try { data = await request.json(); } catch { return bad('JSON לא תקין'); }
   if (data === null || typeof data !== 'object') return bad('המקטע חייב להיות אובייקט');
-  // מנקים וחותמים גרסה לפני הכתיבה — למסד נכנס רק מבנה שהצג יודע לקרוא
-  data = prepareForSave(section, data);
-
-  const text = JSON.stringify(data);
-  if (text.length > 1_000_000) return bad('המקטע גדול מדי (מעל 1MB)', 413);
-
-  const t = now();
-  await env.DB.prepare(
-    `INSERT INTO settings (shul_id, section, json, updated_at, updated_by)
-     VALUES (?,?,?,?,?)
-     ON CONFLICT(shul_id, section) DO UPDATE SET
-       json = excluded.json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
-  ).bind(shul.id, section, text, t, session.gabbai).run();
-
-  // שם בית הכנסת מוצג בעמוד הבית — משכפלים אותו לטבלת shuls
-  if (section === 'config' && typeof data.synagogueName === 'string' && data.synagogueName.trim()) {
-    await env.DB.prepare('UPDATE shuls SET name = ?, updated_at = ? WHERE id = ?')
-      .bind(data.synagogueName.trim(), t, shul.id).run();
+  try {
+    const { updatedAt } = await saveSection(env, { shul, gabbai: session.gabbai, section, data, request });
+    return json({ ok: true, section, updatedAt, updatedBy: session.gabbai });
+  } catch (e) {
+    if (e instanceof StoreError) return bad(e.message, e.status);
+    throw e;
   }
-
-  await logAudit(env, {
-    shulId: shul.id, gabbai: session.gabbai,
-    action: 'save', detail: section, request,
-  });
-
-  return json({ ok: true, section, updatedAt: t, updatedBy: session.gabbai });
 }
