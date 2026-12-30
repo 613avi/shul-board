@@ -1,6 +1,7 @@
 import { json, bad, now, hashPassword } from '../../../_shared.js';
 import { requireAdmin } from '../../../_admin.js';
 import { ensureScreensTable } from '../../../_screens.js';
+import { ensureMcpTables, revokeAllTokens } from '../../../_mcp.js';
 
 async function loadShul(env, id) {
   return env.DB.prepare('SELECT * FROM shuls WHERE id = ?').bind(id).first();
@@ -79,6 +80,8 @@ export async function onRequestPut({ request, env, params }) {
   await env.DB.prepare('UPDATE shuls SET pass_hash = ?, pass_salt = ?, updated_at = ? WHERE id = ?')
     .bind(hash, salt, now(), shul.id).run();
 
+  await revokeAllTokens(env, shul.id);
+
   // ביומן נרשמת העובדה שהייתה איפוס — לעולם לא הסיסמה עצמה
   await env.DB.prepare(
     'INSERT INTO audit (shul_id, gabbai, action, detail, ip, created_at) VALUES (?,?,?,?,?,?)'
@@ -112,8 +115,11 @@ export async function onRequestDelete({ request, env, params }) {
   }
 
   await ensureScreensTable(env);
+  await ensureMcpTables(env);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM screens  WHERE shul_id = ?').bind(shul.id),
+    env.DB.prepare('DELETE FROM mcp_tokens  WHERE shul_id = ?').bind(shul.id),
+    env.DB.prepare('DELETE FROM mcp_history WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM media    WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM settings WHERE shul_id = ?').bind(shul.id),
     env.DB.prepare('DELETE FROM gabbaim  WHERE shul_id = ?').bind(shul.id),

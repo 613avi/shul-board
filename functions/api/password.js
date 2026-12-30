@@ -1,6 +1,7 @@
 import {
   json, bad, now, hashPassword, verifyPassword, requireAuth, logAudit, ensureShulPasswordFlag,
 } from '../_shared.js';
+import { revokeAllTokens } from '../_mcp.js';
 
 // שינוי סיסמת בית הכנסת על ידי גבאי מחובר.
 //
@@ -33,6 +34,8 @@ export async function onRequestPut({ request, env }) {
   await env.DB.prepare(
     'UPDATE shuls SET pass_hash = ?, pass_salt = ?, has_password = 1, updated_at = ? WHERE id = ?'
   ).bind(hash, salt, now(), shul.id).run();
+
+  await revokeAllTokens(env, shul.id);
 
   // ביומן נרשמת העובדה שהסיסמה שונתה ומי שינה — לעולם לא הסיסמה עצמה
   await logAudit(env, {

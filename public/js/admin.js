@@ -70,8 +70,13 @@
       dedications: { entries: [] },
       shiurim: { entries: [] },
       texts: { entries: [] },
+      shabbatot: { prefix: '', entries: {} },
+      members: { entries: [] },
+      needs: { entries: [] },
+      graphics: { entries: [] },
     },
     dirty: false,
+    saved: {},   // מקטע → ה-JSON שלו כפי שנטען או נשמר, כדי לשמור רק מה שהשתנה
   };
 
   // ---------- Storage ----------
@@ -133,6 +138,10 @@
     state.data.dedications = { entries: Array.isArray(d.dedications?.entries) ? d.dedications.entries : [] };
     state.data.shiurim = { entries: Array.isArray(d.shiurim?.entries) ? d.shiurim.entries : [] };
     state.data.texts = { entries: Array.isArray(d.texts?.entries) ? d.texts.entries : [] };
+    state.data.shabbatot = { prefix: d.shabbatot?.prefix ?? 'בליל שב״ק ידרוש', entries: { ...(d.shabbatot?.entries || {}) } };
+    state.data.members = { entries: Array.isArray(d.members?.entries) ? d.members.entries : [] };
+    state.data.needs = { entries: Array.isArray(d.needs?.entries) ? d.needs.entries : [] };
+    state.data.graphics = { entries: Array.isArray(d.graphics?.entries) ? d.graphics.entries : [] };
     state.meta = res.meta || {};
     if (!Array.isArray(state.data.mediaPlaylist.entries)) state.data.mediaPlaylist.entries = [];
     if (!state.data.screens || !Array.isArray(state.data.screens.screens) || !state.data.screens.screens.length) {
@@ -194,6 +203,7 @@
     qs('#login-view').style.display = 'none';
     renderIdentity();
     renderAll();
+    snapshot();   // אחרי הציור: הוא משלים שדות חסרים, וזה לא שינוי של הגבאי
     if (typeof renderMedia === 'function') renderMedia().catch(() => {});
     loadCommunity();
     // הרשמה חדשה נכנסת ישר לאשף ההקמה; מי שסיים אותו (או שנפתח לפניו) — לניהול המלא
@@ -276,11 +286,15 @@
   const ACTION_LABELS = {
     register: 'פתיחת בית הכנסת', login: 'כניסה', 'login-failed': 'ניסיון כניסה שנכשל',
     save: 'שמירה', upload: 'העלאת קובץ', delete: 'מחיקה',
+    'ai-save': 'שינוי של עוזר AI', 'ai-undo': 'ביטול שינוי של עוזר AI',
+    'ai-connect': 'חיבור עוזר AI', 'ai-disconnect': 'ניתוק עוזר AI',
   };
   const SECTION_LABELS = {
     config: 'הגדרות ומראה', rooms: 'זמני תפילות', memorial: 'הנצחות', announcements: 'הודעות',
     'special-times': 'חגים ואירועים', 'zmanim-calendar': 'לוח זמנים שנתי',
     'media-playlist': 'חלון המודעות', screens: 'מסכים ופריסה',
+    dedications: 'הקדשות וברכות', shiurim: 'שיעורים', texts: 'טקסטים מתחלפים', shabbatot: 'שבתות',
+    members: 'חברי הקהילה', needs: 'בקשות לתרומה', graphics: 'גרפיקות',
   };
 
   // קוד QR של כתובת הצג — לפתיחה מהירה בטלוויזיה חכמה או בטאבלט
@@ -310,7 +324,7 @@
   // ---------- ניווט ----------
   // בלשוניות המראה והמסכים התצוגה המקדימה צמודה לצד; בשאר היא מוסתרת
   // (display:none לא טוען מחדש את ה-iframe, כך שהמצב שטרם נשמר נשאר).
-  const PREVIEW_TABS = new Set(['design', 'screens']);
+  const PREVIEW_TABS = new Set(['design', 'screens', 'text']);
 
   function switchTab(name) {
     if (!qs(`.tab-content[data-tab="${name}"]`)) name = 'home';
@@ -320,6 +334,8 @@
     if (name === 'home') { renderHome(); renderLiveScreens(true); }
     if (name === 'design') { renderDesign(); scalePreview(); pushDesignPreview(); }
     if (name === 'screens') { renderScreens(); scalePreview(); }
+    if (name === 'text') { renderDesign(); renderBoxText(); scalePreview(); pushDesignPreview(); pushScreensPreview(); }
+    if (name === 'assistant') { renderGraphics(); renderAssistants(); }
     window.scrollTo({ top: 0 });
   }
 
@@ -462,7 +478,7 @@
   }
 
   // ================= הקדשות וברכות =================
-  // ראשי תיבות של ימי השבוע. אות בודדת היא מפתח מסוכן מדי למילון שמתרגם לפי
+  // ראשי קוביות של ימי השבוע. אות בודדת היא מפתח מסוכן מדי למילון שמתרגם לפי
   // טקסט המקור — "ש" מופיע גם בתוכן של גבאי — ולכן הבחירה כאן ולא שם.
   const isEn = () => window.SB_I18N?.lang === 'en';
   const dayNames = () => (isEn()
@@ -525,7 +541,7 @@
           state.data.shiurim.entries = list.filter(x => x !== sh); markDirty(); renderShiurim();
         } }, 'מחיקה')));
       card.appendChild(el('div', { class: 'row' },
-        fieldOf('נושא השיעור', inputFor(sh, 'title', 'text', 'לדוגמה: דף היומי', () => { title.textContent = sh.title || '(ללא שם)'; })),
+        fieldOf('נושא השיעור או שם הכולל', inputFor(sh, 'title', 'text', 'לדוגמה: דף היומי, כולל סדר ב׳', () => { title.textContent = sh.title || '(ללא שם)'; })),
         fieldOf('מגיד השיעור (רשות)', inputFor(sh, 'lecturer', 'text', 'הרב ...'))));
       // גם לשיעור אפשר "רבע שעה לפני מנחה" — אותו עורך של זמני התפילה
       const time = el('div', { class: 'tm-entry tm-inline' });
@@ -544,7 +560,7 @@
         days.appendChild(lab);
       });
       card.appendChild(el('div', { class: 'row-3' },
-        fieldOf('שעה', time),
+        el('div', {}, fieldOf('שעת התחלה', time), fieldOf('שעת סיום (רשות)', inputFor(sh, 'endTime', 'time'))),
         fieldOf('ימים (ריק = כל יום)', days),
         fieldOf('מקום (רשות)', inputFor(sh, 'place', 'text', 'בית המדרש'))));
       host.appendChild(card);
@@ -571,6 +587,120 @@
       ta.addEventListener('input', () => { t.body = ta.value; markDirty(); });
       card.appendChild(fieldOf('תוכן', ta));
       host.appendChild(card);
+    });
+  }
+
+  // ================= פרטי קשר =================
+  function renderContact() {
+    const host = qs('#contact-fields');
+    if (!host) return;
+    host.innerHTML = '';
+    const c = state.data.config.contact || (state.data.config.contact = {});
+    if (!Array.isArray(c.funds)) c.funds = [];
+    host.appendChild(el('div', { class: 'row' },
+      fieldOf('כתובת לתצוגה', inputFor(c, 'address', 'text', 'לדוגמה: רחוב הדף היומי 5, קומת כניסה')),
+      fieldOf('מייל', inputFor(c, 'email', 'text', 'shul@example.com'))));
+    host.appendChild(el('div', { class: 'row' },
+      fieldOf('קו הודעות וצינתוקים', inputFor(c, 'hotline', 'text', '02-1234567')),
+      fieldOf('טלפון', inputFor(c, 'phone', 'text', '050-1234567'))));
+    host.appendChild(el('h3', {}, 'קופות בנדרים פלוס'));
+    c.funds.forEach((f) => {
+      host.appendChild(el('div', { class: 'tm-entry' },
+        inputFor(f, 'name', 'text', 'שם הקופה, למשל: אחזקת בית הכנסת'),
+        inputFor(f, 'number', 'text', 'מספר הקופה'),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { c.funds = c.funds.filter(x => x !== f); markDirty(); renderContact(); } }, '×')));
+    });
+    host.appendChild(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+      c.funds.push({ name: '', number: '' }); markDirty(); renderContact();
+    } }, '+ קופה'));
+  }
+
+  // ================= שבתות: תוספת לפרשה ומי דורש =================
+  // הרשומות נשמרות לפי התאריך של השבת. שבת שעברה לא מוצגת, והרשומה הריקה נמחקת.
+  function shabbatLabel(date) {
+    const h = window.hebcal;
+    try {
+      const hd = new h.HDate(date);
+      const strip = (t) => t.replace(/[\u0591-\u05BD\u05BF-\u05C7]/g, '');
+      const loc = isEn() ? 'ashkenazi' : 'he';
+      const evs = h.HebrewCalendar.calendar({ start: hd, end: hd, sedrot: true, il: isIsraelLoc(state.data.config.location), locale: 'he' });
+      const names = evs.filter(e => e.getFlags() & (h.flags.PARSHA_HASHAVUA | h.flags.SPECIAL_SHABBAT | h.flags.SHABBAT_MEVARCHIM | h.flags.ROSH_CHODESH | h.flags.CHAG | h.flags.CHOL_HAMOED))
+        .map(e => strip(e.render(loc)));
+      return [...names, isEn() ? hd.render('ashkenazi') : strip(hd.renderGematriya())].join(' · ');
+    } catch { return ''; }
+  }
+  function renderShabbatot() {
+    const host = qs('#shabbat-list');
+    if (!host) return;
+    host.innerHTML = '';
+    const data = state.data.shabbatot;
+    host.appendChild(fieldOf('הנוסח שלפני שם הדרשן', inputFor(data, 'prefix', 'text', 'בליל שב״ק ידרוש')));
+    const day = new Date();
+    day.setHours(12, 0, 0, 0);
+    day.setDate(day.getDate() + (6 - day.getDay()));
+    for (let i = 0; i < 10; i++, day.setDate(day.getDate() + 7)) {
+      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+      const e = { note: '', speaker: '', ...data.entries[key] };
+      const keep = () => {
+        if (e.note.trim() || e.speaker.trim()) data.entries[key] = e; else delete data.entries[key];
+      };
+      host.appendChild(el('div', { class: 'entry-card' },
+        el('div', { class: 'head' }, el('strong', {}, shabbatLabel(new Date(day)) || key), el('span', { class: 'small' }, day.toLocaleDateString(isEn() ? 'en-US' : 'he-IL'))),
+        el('div', { class: 'row' },
+          fieldOf('תוספת ליד שם הפרשה (רשות)', inputFor(e, 'note', 'text', 'לדוגמה: שבת חתן', keep)),
+          fieldOf('מי דורש בליל שבת (רשות)', inputFor(e, 'speaker', 'text', 'הרב ... שליט״א', keep)))));
+    }
+  }
+
+  // ================= בקשות לתרומה =================
+  function renderNeeds() {
+    const host = qs('#needs-list');
+    if (!host) return;
+    host.innerHTML = '';
+    const list = state.data.needs.entries;
+    if (!list.length) host.appendChild(el('div', { class: 'empty-state' }, 'אין בקשות — הוסיפו למשל "מזגן לעזרת נשים".'));
+    list.forEach((n) => {
+      host.appendChild(el('div', { class: 'entry-card' },
+        cardHead(n.title || '(ללא שם)', () => { state.data.needs.entries = list.filter(x => x !== n); markDirty(); renderNeeds(); }),
+        el('div', { class: 'row-3' },
+          fieldOf('למה התרומה', inputFor(n, 'title', 'text', 'לדוגמה: מזגן')),
+          fieldOf('סכום (רשות)', inputFor(n, 'amount', 'text', 'לדוגמה: 800 ₪ לחודש')),
+          fieldOf('הערה (רשות)', inputFor(n, 'note', 'text', 'לדוגמה: אפשר גם שותפות חלקית')))));
+    });
+  }
+
+  // ================= חברי בית הכנסת =================
+  function renderMembers() {
+    const host = qs('#members-list');
+    if (!host) return;
+    host.innerHTML = '';
+    const list = state.data.members.entries;
+    if (!list.length) host.appendChild(el('div', { class: 'empty-state' }, 'אין חברים ברשימה.'));
+    list.forEach((m) => {
+      host.appendChild(el('div', { class: 'tm-entry' },
+        inputFor(m, 'name', 'text', 'שם'),
+        el('label', { class: 'small' }, 'הצטרף בתאריך (רשות) ', inputFor(m, 'joined', 'date')),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+          state.data.members.entries = list.filter(x => x !== m); markDirty(); renderMembers();
+        } }, '×')));
+    });
+  }
+  function bindCommunity() {
+    qs('#add-need-btn')?.addEventListener('click', () => {
+      state.data.needs.entries.push({ title: '', amount: '', note: '' }); markDirty(); renderNeeds();
+    });
+    qs('#add-member-btn')?.addEventListener('click', () => {
+      state.data.members.entries.push({ name: '', joined: '' }); markDirty(); renderMembers();
+    });
+    // הדבקת רשימה: שם בכל שורה. שם שכבר קיים לא נוסף שוב
+    qs('#members-paste-btn')?.addEventListener('click', () => {
+      const box = qs('#members-paste');
+      const have = new Set(state.data.members.entries.map(m => String(m.name || '').trim()));
+      for (const name of box.value.split(/\r?\n/).map(s => s.trim())) {
+        if (name && !have.has(name)) { have.add(name); state.data.members.entries.push({ name, joined: '' }); }
+      }
+      box.value = '';
+      markDirty(); renderMembers();
     });
   }
 
@@ -769,7 +899,14 @@
     const pct = Math.round((d.scale || 1) * 100);
     qs('#d-scale').value = pct;
     qs('#d-scale-val').textContent = pct + '%';
+    for (const key of ['titleScale', 'headerScale']) {
+      const p = Math.round((d[key] || 1) * 100);
+      qs(`#d-${key}`).value = p;
+      qs(`#d-${key}-val`).textContent = `${p}%`;
+    }
     qs('#d-density').value = d.density || 'auto';
+    qs('#d-scroll').value = d.scroll || 'normal';
+    qs('#d-tickerSpeed').value = d.tickerSpeed || 'normal';
 
     qs('#d-bg-image').value = d.backgroundImage || '';
     const ov = Math.round((d.backgroundOverlay ?? 0.45) * 100);
@@ -790,7 +927,7 @@
   }
 
   // ---------- "מה מוצג על הלוח": תכונות הצג ----------
-  const FEATURE_FLAGS = ['todayLine', 'fastTimes', 'nextHighlight', 'hidePast', 'extendedMentions', 'time12'];
+  const FEATURE_FLAGS = ['todayLine', 'fastTimes', 'nextHighlight', 'hidePast', 'extendedMentions', 'time12', 'parashaExtras', 'moladTime'];
   const disp = () => {
     const c = state.data.config;
     if (!c.display || typeof c.display !== 'object') c.display = {};
@@ -801,6 +938,7 @@
     if (!qs('#features-panel')) return;
     const d = disp();
     for (const k of FEATURE_FLAGS) { const cb = qs(`#f-${k}`); if (cb) cb.checked = !!d[k]; }
+    const kl = qs('#f-kiddushLevana'); if (kl) kl.value = ['3', '7'].includes(d.kiddushLevana) ? d.kiddushLevana : '';
     const w = qs('#f-weather'); if (w) w.checked = !!(d.weather && d.weather.enabled);
     const wf = qs('#f-weatherF'); if (wf) wf.checked = d.weather?.unit === 'f';
     const chips = qs('#f-learning');
@@ -860,6 +998,7 @@
       const cb = qs(`#f-${k}`);
       if (cb) cb.addEventListener('change', () => { disp()[k] = cb.checked; markDirty(); pushDesignPreview(); });
     }
+    qs('#f-kiddushLevana')?.addEventListener('change', (e) => { disp().kiddushLevana = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-weather').addEventListener('change', (e) => { disp().weather = { ...(disp().weather || {}), enabled: e.target.checked }; markDirty(); pushDesignPreview(); });
     qs('#f-weatherF')?.addEventListener('change', (e) => { disp().weather = { ...(disp().weather || {}), unit: e.target.checked ? 'f' : 'c' }; markDirty(); pushDesignPreview(); });
     const sleepChanged = () => {
@@ -1168,7 +1307,8 @@
     { tab: 'home', sel: '#home-checklist', title: 'לוח הבית', text: 'כאן רואים מה כבר הוגדר ומה עוד חסר. כל שורה מובילה למקום הנכון בלחיצה.' },
     { tab: 'design', sel: '#preset-grid', title: 'מראה מוכן', text: 'לחיצה על כרטיס מחליפה צבעים, סגנון, פריסה וגופן בבת אחת. התצוגה המקדימה בצד מתעדכנת מיד.' },
     { tab: 'design', sel: '#community-panel', title: 'תבניות מהקהילה', text: 'מראות שבתי כנסת אחרים בנו ופרסמו. לחיצה מעתיקה את המראה והפריסה; הלוגו והתוכן שלכם נשארים.' },
-    { tab: 'design', sel: '#d-theme-row', title: 'כוונון עדין', text: 'ערכת צבע, גופן, צבע הדגשה וגודל טקסט. כך הצג שלכם נראה משלכם ולא כמו כולם.' },
+    { tab: 'design', sel: '#d-theme-row', title: 'כוונון עדין', text: 'ערכת צבע, סגנון וצבע הדגשה. כך הצג שלכם נראה משלכם ולא כמו כולם.' },
+    { tab: 'text', sel: '.tt-switch', title: 'טקסט וגלילה', text: 'גודל הטקסט, הגופנים ומהירות הגלילה: ברירת מחדל לכל הלוח, ושינוי לקובייה אחת.' },
     { tab: 'design', sel: '#d-bg-grid', title: 'רקע ולוגו', text: 'העלו תמונה של בית הכנסת או נוף כרקע, עם התאמה, החשכה וטשטוש לקריאות. הלוגו מופיע ליד שם בית הכנסת בכותרת.' },
     { tab: 'design', sel: '#features-panel', title: 'מה מוצג על הלוח', text: 'התכונות החכמות: שורת "היום" עם חגים ומולד, הדגשת התפילה הבאה, תחנון והלל, לימוד יומי, מזג אוויר ומצב שינה בלילה.' },
     { tab: 'design', sel: '#publish-panel', title: 'שיתוף המראה', text: 'יצרתם מראה יפה? פרסמו אותו כתבנית, ובתי כנסת אחרים יוכלו לבחור בו.' },
@@ -1627,7 +1767,7 @@
   }
 
   async function wzSave(section, data) {
-    await Api.saveSection(section, data);
+    await saveOne(section, data);
   }
 
   async function wzNext() {
@@ -2219,7 +2359,7 @@
       arr[idx] = kind.value === 'relative'
         ? { ...entry, type: 'relative', base: entry.base || 'sunset',
             offset: Number.isFinite(Number(entry.offset)) && entry.offset != null ? Number(entry.offset) : -20,
-            round: Number(entry.round) || 0, show: entry.show === 'text' ? 'text' : 'time' }
+            round: Number(entry.round) || 0, show: ['text', 'both'].includes(entry.show) ? entry.show : 'time' }
         : { ...entry, type: 'fixed', time: entry.time || '' };
       markDirty(); redraw();
     });
@@ -2228,8 +2368,10 @@
     if (isRel) {
       // [N דקות] [לפני/אחרי] [זמן] — נשמר כ-offset חתום (שלילי = לפני)
       const preview = el('span', { class: 'tm-result tm-preview' });
+      const previewText = () => (entry.show === 'text' ? `יוצג: ${relativeText(entry)}`
+        : entry.show === 'both' ? `יוצג ליד השעה: (${relativeText(entry)})` : '');
       const refresh = () => {
-        preview.textContent = entry.show === 'text' ? `יוצג: ${relativeText(entry)}` : '';
+        preview.textContent = previewText();
         arr[idx] = entry; markDirty();
       };
 
@@ -2264,10 +2406,11 @@
       const show = el('select', {});
       show.appendChild(el('option', { value: 'time' }, 'על הלוח: השעה'));
       show.appendChild(el('option', { value: 'text' }, 'על הלוח: הטקסט'));
-      show.value = entry.show === 'text' ? 'text' : 'time';
+      show.appendChild(el('option', { value: 'both' }, 'על הלוח: השעה והטקסט בסוגריים'));
+      show.value = ['text', 'both'].includes(entry.show) ? entry.show : 'time';
       show.addEventListener('change', () => { entry.show = show.value; refresh(); });
       out.push(show);
-      preview.textContent = entry.show === 'text' ? `יוצג: ${relativeText(entry)}` : '';
+      preview.textContent = previewText();
       out.push(preview);
     } else {
       const t = el('input', { type: 'time' });
@@ -2303,9 +2446,21 @@
     return days;
   }
 
+  // מלל חופשי שיופיע בסוגריים ליד התפילה
+  function noteField(arr, idx) {
+    const i = el('input', { type: 'text', class: 'tm-note', placeholder: 'מלל בסוגריים (רשות)' });
+    i.value = arr[idx].note || '';
+    i.addEventListener('input', () => { arr[idx].note = i.value; markDirty(); });
+    return i;
+  }
+
   function timeEntryRow(arr, idx, redraw) {
+    // כל העורכים של השורה חייבים לערוך אותו אובייקט. רשומה ישנה ("06:30") הייתה
+    // הופכת לאובייקט נפרד בכל עורך, ושינוי השעה מחק את הימים שנבחרו לפניו.
+    arr[idx] = asEntry(arr[idx]);
     const row = el('div', { class: 'tm-entry' });
     for (const f of timeFields(arr, idx, redraw)) row.appendChild(f);
+    row.appendChild(noteField(arr, idx));
     row.appendChild(dayChips(arr, idx));
     row.appendChild(el('button', {
       class: 'btn btn-ghost btn-sm', type: 'button',
@@ -2759,6 +2914,7 @@
         // אין כאן בוררי ימים — לאירוע יש תאריך אחד, והיום שלו נקבע ממנו.
         const row = el('div', { class: 'sp-time-row tm-entry' }, roomSel, labelInp);
         for (const f of timeFields(times, idx, drawTimes)) row.appendChild(f);
+        row.appendChild(noteField(times, idx));
         row.appendChild(rm);
         timesHost.appendChild(row);
       });
@@ -2877,6 +3033,33 @@
 
   // ---------- Save ----------
   // שמירה ישירה למסד. הפרסום מיידי — הצג מזהה גרסה חדשה תוך דקות ומתרענן לבד.
+  // מקטע בשרת → הנתונים שלו כאן
+  const sections = () => [
+    ['config', state.data.config],
+    ['rooms', state.data.rooms],
+    ['memorial', state.data.memorial],
+    ['announcements', state.data.announcements],
+    ['special-times', state.data.specialTimes],
+    ['zmanim-calendar', state.data.zmanimCalendar],
+    ['media-playlist', state.data.mediaPlaylist],
+    ['screens', state.data.screens],
+    ['dedications', state.data.dedications],
+    ['shiurim', state.data.shiurim],
+    ['texts', state.data.texts],
+    ['shabbatot', state.data.shabbatot],
+    ['members', state.data.members],
+    ['needs', state.data.needs],
+    ['graphics', state.data.graphics],
+  ];
+  const snapshot = () => { state.saved = Object.fromEntries(sections().map(([k, v]) => [k, JSON.stringify(v)])); };
+
+  async function saveOne(section, data) {
+    const text = JSON.stringify(data);
+    const res = await Api.saveSection(section, data);
+    state.saved[section] = text;
+    if (res?.updatedAt) state.meta[section] = { updatedAt: res.updatedAt, updatedBy: res.updatedBy };
+  }
+
   async function saveAll() {
     if (!state.dirty && !horizonMissing()) { status('אין שינויים לשמור'); return; }
 
@@ -2884,19 +3067,6 @@
     btn.disabled = true;
     btn.textContent = 'שומר...';
 
-    const sections = [
-      ['config', state.data.config],
-      ['rooms', state.data.rooms],
-      ['memorial', state.data.memorial],
-      ['announcements', state.data.announcements],
-      ['special-times', state.data.specialTimes],
-      ['zmanim-calendar', state.data.zmanimCalendar],
-      ['media-playlist', state.data.mediaPlaylist],
-      ['screens', state.data.screens],
-      ['dedications', state.data.dedications],
-      ['shiurim', state.data.shiurim],
-      ['texts', state.data.texts],
-    ];
 
     try {
       if (horizonMissing()) {
@@ -2904,8 +3074,20 @@
         await ensureHorizon();
         btn.textContent = 'שומר...';
       }
-      for (const [section, data] of sections) {
-        await Api.saveSection(section, data);
+      // רק מה שהשתנה בדפדפן הזה. שמירה של הכל הייתה דורסת שינוי שגבאי אחר או עוזר AI
+      // שמרו בחלק אחר של הלוח מאז שהעמוד נפתח.
+      const changed = sections().filter(([section, data]) => JSON.stringify(data) !== state.saved[section]);
+      const live = state.me?.demo || !changed.length ? {} : (await Api.loadAll()).meta || {};
+      const newer = changed.filter(([s]) => live[s] && live[s].updatedAt !== state.meta[s]?.updatedAt);
+      if (newer.length) {
+        const who = [...new Set(newer.map(([s]) => live[s].updatedBy).filter(Boolean))].join(', ');
+        if (!confirm(`מאז שפתחתם את העמוד נשמרו שינויים באותו חלק של הלוח${who ? ` (${who})` : ''}. לשמור בכל זאת ולדרוס אותם?\n\nביטול — ואז רעננו את העמוד כדי לראות את השינויים.`)) {
+          status('לא נשמר', 'error');
+          return;
+        }
+      }
+      for (const [section, data] of changed) {
+        await saveOne(section, data);
       }
       markClean();
       renderHome();
@@ -3106,8 +3288,14 @@
     renderDedications();
     renderShiurim();
     renderTexts();
+    renderContact();
+    renderShabbatot();
+    renderNeeds();
+    renderMembers();
     updateZmCsvCount();
     if (qs('#sc-editor')) renderScreens();
+    renderBoxText();
+    renderGraphics();
     renderPlaylist();
   }
 
@@ -3417,17 +3605,218 @@
     dedications: 'הקדשות וברכות', shiurim: 'שיעורים', weather: 'מזג אוויר',
     text: 'בלי כותרת', omer: 'בלי כותרת', countdown: 'בלי כותרת',
     clock: 'בלי כותרת', date: 'בלי כותרת',
+    contact: 'פרטי בית הכנסת', needs: 'בקשות לתרומה', members: 'חברי בית הכנסת',
   };
 
   // קוביות שהתוכן שלהן נגלל כשהוא לא נכנס — updateAutoScroll ב-display.js
   const SCROLL_BLOCKS = new Set(['zmanim', 'tefillot', 'memorial', 'shabbat', 'today', 'learning',
-    'dedications', 'shiurim', 'text', 'weather']);
+    'dedications', 'shiurim', 'text', 'weather', 'contact', 'needs', 'members']);
 
   // מראות של קוביית השעון — הציור עצמו ב-display.js
   const CLOCK_FACES = {
     digital: [['plain', 'רגיל'], ['thin', 'דק'], ['seven', 'לד (שעון מעורר)'], ['flip', 'קלפים מתהפכים']],
     analog: [['classic', 'קלאסי (שנתות)'], ['numbers', 'ספרות'], ['roman', 'ספרות רומיות'], ['hebrew', 'אותיות עבריות'], ['minimal', 'מינימלי'], ['modern', 'מודרני (נקודות)']],
   };
+
+  // גודל, גופן וגלילה של קובייה אחת. אותם פקדים גם בעורך המסכים וגם בלשונית "טקסט וגלילה"
+  const SCROLL_NAMES = [['slower', 'איטית מאוד'], ['slow', 'איטית'], ['normal', 'רגילה'], ['fast', 'מהירה'], ['faster', 'מהירה מאוד'], ['off', 'בלי גלילה (התוכן נחתך)']];
+  function blockTextControls(block, changed = () => {}) {
+    const out = [];
+    const touch = () => { markDirty(); pushScreensPreview(); changed(); };
+    if (!['media', 'logo', 'graphic'].includes(block.type)) {
+      const slider = (label, key) => {
+        const pct = () => Math.round((block[key] || 1) * 100);
+        const size = el('input', { type: 'range', min: '50', max: '200', step: '5', value: String(pct()) });
+        const val = el('span', { class: 'range-val' }, `${pct()}%`);
+        size.addEventListener('input', () => {
+          const v = parseInt(size.value, 10) / 100;
+          if (v === 1) delete block[key]; else block[key] = v;
+          val.textContent = `${pct()}%`;
+          touch();
+        });
+        out.push(el('label', { class: 'sc-prop' }, label, size, val));
+      };
+      slider('גודל הטקסט', 'scale');
+      if (P.hasTitle(block.type)) slider(block.type === 'header' ? 'גודל שם בית הכנסת' : 'גודל הכותרת', 'titleScale');
+    }
+    for (const part of P.blockFonts(block.type)) {
+      const none = part.id === 'all' ? 'לפי ברירת המחדל' : 'כמו שאר הקובייה';
+      out.push(el('label', { class: 'sc-prop' }, part.name, fontSelect(none, block.fonts?.[part.id], (v) => {
+        const fonts = { ...block.fonts };
+        if (v) fonts[part.id] = v; else delete fonts[part.id];
+        if (Object.keys(fonts).length) block.fonts = fonts; else delete block.fonts;
+        touch();
+      }, P.digitFontsOk(part.id, block.type))));
+    }
+    const ticker = block.type === 'announcements';
+    if (SCROLL_BLOCKS.has(block.type) || ticker) {
+      const sc = el('select', {}, el('option', { value: '' }, 'לפי ברירת המחדל'));
+      const list = SCROLL_NAMES.filter(([v]) => !(ticker && v === 'off'));
+      for (const [v, l] of list) sc.appendChild(el('option', { value: v }, l));
+      sc.value = list.some(([v]) => v === block.scroll) ? block.scroll : '';
+      sc.addEventListener('change', () => {
+        if (sc.value) block.scroll = sc.value; else delete block.scroll;
+        touch();
+      });
+      out.push(el('label', { class: 'sc-prop' }, ticker ? 'מהירות הפס' : 'מהירות הגלילה', sc));
+    }
+    return out;
+  }
+
+  // ---------- לשונית "טקסט וגלילה": קובייה מסוימת ----------
+  const fontName = (id) => P.byId(P.FONTS, id)?.name || ownFonts().find(f => f.id === id)?.name || id;
+  function blockTextSummary(b) {
+    const out = [];
+    if (b.scale) out.push(`טקסט ${Math.round(b.scale * 100)}%`);
+    if (b.titleScale) out.push(`כותרת ${Math.round(b.titleScale * 100)}%`);
+    for (const id of Object.values(b.fonts || {})) out.push(fontName(id));
+    if (b.scroll) out.push(`גלילה ${SCROLL_NAMES.find(([v]) => v === b.scroll)?.[1] || ''}`);
+    return out.join(' · ');
+  }
+  let _btOpen = null;
+  function renderBoxText() {
+    const host = qs('#bt-list');
+    if (!host) return;
+    const data = scData();
+    qs('#bt-hint').textContent = data.enabled
+      ? 'לחצו על קובייה כדי לשנות רק אותה. מה שלא שיניתם ממשיך לפי ברירות המחדל.'
+      : 'כדי לשנות קובייה בנפרד צריך להפעיל את מצב המסכים, בלשונית "מסכים ופריסה". בפריסה הרגילה חלות ברירות המחדל לכל הלוח.';
+    const tabs = qs('#bt-screens');
+    tabs.innerHTML = '';
+    host.innerHTML = '';
+    if (!data.enabled) return;
+    if (data.screens.length > 1) data.screens.forEach((s, i) => tabs.appendChild(el('button', {
+      class: `sc-tab${i === scActive ? ' active' : ''}`, type: 'button',
+      onclick: () => { scActive = i; _btOpen = null; renderBoxText(); pushScreensPreview(); },
+    }, s.name || `מסך ${i + 1}`)));
+    for (const b of scScreen().blocks) {
+      if (!blockTextControls(b).length) continue;
+      const sum = el('span', { class: 'small' });
+      const reset = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
+        delete b.scale; delete b.titleScale; delete b.fonts; delete b.scroll;
+        markDirty(); pushScreensPreview(); renderBoxText();
+      } }, 'חזרה לברירת המחדל');
+      const show = () => {
+        const text = blockTextSummary(b);
+        sum.textContent = text || 'לפי ברירת המחדל';
+        sum.classList.toggle('bt-changed', !!text);
+        reset.disabled = !text;
+      };
+      show();
+      const box = el('details', { class: 'entry-card bt-box' },
+        el('summary', {}, el('strong', {}, (b.title || '').trim() || BLOCK_TYPES[b.type] || b.type), ' ', sum),
+        el('div', { class: 'bt-controls' }, ...blockTextControls(b, show), reset));
+      box.open = _btOpen === b.id;
+      box.addEventListener('toggle', () => { if (box.open) _btOpen = b.id; else if (_btOpen === b.id) _btOpen = null; });
+      host.appendChild(box);
+    }
+  }
+
+  // ---------- גרפיקות חופשיות ----------
+  function renderGraphics() {
+    const host = qs('#graphics-list');
+    if (!host) return;
+    host.innerHTML = '';
+    const list = state.data.graphics.entries;
+    if (!list.length) host.appendChild(el('div', { class: 'empty-state' }, 'אין גרפיקות.'));
+    for (const g of list) {
+      const frame = el('iframe', { class: 'graphic-preview', sandbox: '', title: g.name || 'גרפיקה' });
+      const vars = { '--bg': '#0e1320', '--bg-card': '#1a2140', '--text': '#f5f5f5', '--text-dim': '#b6b9c5', '--accent': '#d4af37', '--accent-2': '#8ab4f8', '--border': '#ffffff22' };
+      let t = 0;
+      const draw = () => { clearTimeout(t); t = setTimeout(() => { frame.srcdoc = P.graphicDoc(g, null, vars); pushScreensPreview(); }, 300); };
+      const area = (key, label) => {
+        const ta = el('textarea', { dir: 'ltr', spellcheck: 'false' });
+        ta.value = g[key] || '';
+        ta.addEventListener('input', () => { g[key] = ta.value; markDirty(); draw(); });
+        return fieldOf(label, ta);
+      };
+      host.appendChild(el('div', { class: 'entry-card' },
+        cardHead(g.name || '(ללא שם)', () => {
+          if (!confirm(`למחוק את הגרפיקה "${g.name || ''}"?`)) return;
+          state.data.graphics.entries = list.filter(x => x !== g);
+          for (const s of scData().screens) s.blocks = s.blocks.filter(b => b.graphicId !== g.id);
+          markDirty(); renderGraphics(); pushScreensPreview();
+        }),
+        frame,
+        el('details', {}, el('summary', { class: 'small' }, 'עריכת הקוד'),
+          fieldOf('שם', inputFor(g, 'name')), area('html', 'HTML'), area('css', 'CSS'))));
+      draw();
+    }
+  }
+
+  // ---------- עוזרי AI ----------
+  async function renderAssistants() {
+    const tokens = qs('#ai-tokens'), hist = qs('#ai-history');
+    if (!tokens) return;
+    let res;
+    try { res = await Api.assistants(); } catch (e) { tokens.textContent = e.message; return; }
+    const when = (t) => new Date(t).toLocaleString(isEn() ? 'en-US' : 'he-IL', { dateStyle: 'short', timeStyle: 'short' });
+    tokens.innerHTML = '';
+    if (!res.tokens.length) tokens.appendChild(el('div', { class: 'empty-state' }, 'אין עוזרים מחוברים.'));
+    for (const t of res.tokens) {
+      tokens.appendChild(el('div', { class: 'tm-entry ai-row' }, el('strong', {}, t.name),
+        el('span', { class: 'small' }, t.last_used ? `שימוש אחרון: ${when(t.last_used)}` : 'עוד לא היה בשימוש'),
+        el('button', { class: 'btn btn-danger btn-sm', type: 'button', onclick: async () => {
+          if (!confirm(`לנתק את "${t.name}"? הוא לא יוכל יותר לערוך את הלוח.`)) return;
+          try { await Api.disconnectAssistant(t.id); await renderAssistants(); } catch (e) { status(e.message, 'error'); }
+        } }, 'ניתוק')));
+    }
+    hist.innerHTML = '';
+    if (!res.history.length) hist.appendChild(el('div', { class: 'empty-state' }, 'עדיין לא נעשו שינויים.'));
+    for (const h of res.history) {
+      hist.appendChild(el('div', { class: 'tm-entry ai-row' }, el('span', {}, h.summary || h.section),
+        el('span', { class: 'small' }, `${h.who} · ${when(h.created_at)}`),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => {
+          if (state.dirty) { status('יש שינויים שלא נשמרו. שמרו אותם לפני השחזור', 'error'); return; }
+          if (!confirm(`לשחזר את המצב שלפני "${h.summary || h.section}"?`)) return;
+          try { await Api.restoreChange(h.id); location.reload(); } catch (e) { status(e.message, 'error'); }
+        } }, 'שחזור')));
+    }
+  }
+  function showNewAssistant(res) {
+    const box = qs('#ai-new');
+    box.hidden = false;
+    box.innerHTML = '';
+    const line = (label, value) => el('div', { class: 'field' }, el('label', {}, label),
+      el('div', { class: 'display-url' }, el('code', { dir: 'ltr', class: 'ai-code' }, value),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async () => { await copyText(value); status('הועתק', 'success'); } }, 'העתקה')));
+    box.appendChild(el('div', { class: 'entry-card' },
+      el('strong', {}, 'החיבור מוכן. העתיקו עכשיו — הקוד לא יוצג שוב.'),
+      line('כתובת לחיבור (Claude, ChatGPT ורוב הכלים: הוספת מחבר / Connector)', res.urlWithToken),
+      line('Claude Code — פקודה בטרמינל', `claude mcp add --transport http shulboard ${res.url} --header "Authorization: Bearer ${res.token}"`),
+      el('p', { class: 'small' }, 'מי שמחזיק בכתובת הזאת יכול לערוך את הלוח. אל תשלחו אותה לאחרים. אם היא נחשפה, נתקו את החיבור וצרו חדש. שינוי סיסמת בית הכנסת מנתק את כל העוזרים.')));
+  }
+  function bindAssistants() {
+    qsa('[data-tt]').forEach(b => b.addEventListener('click', () => {
+      qsa('[data-tt]').forEach(x => x.classList.toggle('active', x === b));
+      qs('#tt-board').hidden = b.dataset.tt !== 'board';
+      qs('#tt-box').hidden = b.dataset.tt !== 'box';
+    }));
+    qs('#ai-create')?.addEventListener('click', async () => {
+      const input = qs('#ai-name'), msg = qs('#ai-msg'), btn = qs('#ai-create');
+      msg.textContent = '';
+      btn.disabled = true;
+      try {
+        showNewAssistant(await Api.connectAssistant(input.value));
+        input.value = '';
+        await renderAssistants();
+      } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+    });
+    qs('#add-graphic-btn')?.addEventListener('click', () => {
+      state.data.graphics.entries.push({ id: `g-${Date.now().toString(36)}`, name: 'גרפיקה חדשה', html: '<div class="box">{{parasha}}</div>', css: '.box{height:100vh;display:grid;place-items:center;font-size:12vmin;font-weight:900;color:var(--accent)}' });
+      markDirty(); renderGraphics();
+    });
+    for (const key of ['titleScale', 'headerScale']) {
+      qs(`#d-${key}`)?.addEventListener('input', (e) => {
+        design()[key] = parseInt(e.target.value, 10) / 100;
+        qs(`#d-${key}-val`).textContent = `${e.target.value}%`;
+        markDirty(); pushDesignPreview();
+      });
+    }
+    for (const key of ['scroll', 'tickerSpeed']) {
+      qs(`#d-${key}`)?.addEventListener('change', (e) => { design()[key] = e.target.value; markDirty(); pushDesignPreview(); });
+    }
+  }
 
   function renderBlockProps() {
     const box = qs('#sc-props');
@@ -3482,29 +3871,7 @@
       box.appendChild(el('label', { class: 'sc-prop' }, 'כותרת', t));
     }
 
-    for (const part of P.blockFonts(block.type)) {
-      const none = part.id === 'all' ? 'לפי מראה הצג' : 'כמו שאר הקובייה';
-      const f = fontSelect(none, block.fonts?.[part.id], (v) => {
-        const fonts = { ...block.fonts };
-        if (v) fonts[part.id] = v; else delete fonts[part.id];
-        if (Object.keys(fonts).length) block.fonts = fonts; else delete block.fonts;
-        markDirty(); pushScreensPreview();
-      }, P.digitFontsOk(part.id, block.type));
-      box.appendChild(el('label', { class: 'sc-prop' }, part.name, f));
-    }
-
-    if (SCROLL_BLOCKS.has(block.type)) {
-      const sc = el('select', {});
-      [['', 'רגילה'], ['slow', 'איטית'], ['fast', 'מהירה'], ['off', 'בלי גלילה (התוכן נחתך)']]
-        .forEach(([v, l]) => sc.appendChild(el('option', { value: v }, l)));
-      sc.value = ['slow', 'fast', 'off'].includes(block.scroll) ? block.scroll : '';
-      sc.addEventListener('change', () => {
-        if (sc.value) block.scroll = sc.value; else delete block.scroll;
-        markDirty(); pushScreensPreview();
-      });
-      box.appendChild(el('label', { class: 'sc-prop' }, 'גלילה', sc));
-      box.appendChild(el('div', { class: 'sc-hint' }, 'כשהתוכן ארוך מהקובייה הוא נגלל למעלה בלולאה. תוכן שנכנס כולו לא זז.'));
-    }
+    for (const c of blockTextControls(block)) box.appendChild(c);
 
     if (block.type === 'shabbat') {
       const fixed = el('input', { type: 'checkbox' });
@@ -3587,6 +3954,15 @@
       page.addEventListener('change', () => { block.page = page.value; markDirty(); pushScreensPreview(); });
       box.appendChild(el('label', { class: 'sc-prop' }, 'צורת דף PDF', page));
       box.appendChild(el('div', { class: 'sc-hint' }, 'קובצי PDF מוצגים בשלמותם לפי צורת הדף שנבחרה. תמונות מותאמות לפי "התאמה".'));
+    }
+
+    if (block.type === 'graphic') {
+      const g = el('select', {}, el('option', { value: '' }, '— בחרו גרפיקה —'));
+      for (const x of state.data.graphics.entries) g.appendChild(el('option', { value: x.id }, x.name || x.id));
+      g.value = block.graphicId || '';
+      g.addEventListener('change', () => { block.graphicId = g.value; markDirty(); pushScreensPreview(); });
+      box.appendChild(el('label', { class: 'sc-prop' }, 'גרפיקה', g));
+      box.appendChild(el('div', { class: 'sc-hint' }, 'גרפיקות יוצרים בלשונית "עוזר AI".'));
     }
 
     if (block.type === 'header') {
@@ -3686,6 +4062,7 @@
       iframe.contentWindow.postMessage({
         type: 'PREVIEW_SCREENS',
         screens: state.data.screens,
+        graphics: state.data.graphics.entries,
         mediaPlaylist: state.data.mediaPlaylist,
         screenIndex: scActive,
       }, location.origin);
@@ -3997,6 +4374,8 @@
     bindVisibleSun();
     bindDesign();
     bindFeatures();
+    bindCommunity();
+    bindAssistants();
     setupWizard();
     setupTour();
     setupTabs();

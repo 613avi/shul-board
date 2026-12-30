@@ -112,3 +112,26 @@ CREATE TABLE IF NOT EXISTS contact (
   created_at    INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_contact_new ON contact(status, created_at DESC);
+
+-- עוזרי AI שחוברו ב-MCP. נשמר רק SHA-256 של קוד החיבור
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+  id TEXT PRIMARY KEY,
+  shul_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  last_used INTEGER
+);
+
+-- המצב שלפני כל שינוי של עוזר, לביטול (30 האחרונים לכל בית כנסת)
+CREATE TABLE IF NOT EXISTS mcp_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shul_id TEXT NOT NULL,
+  section TEXT NOT NULL,
+  before TEXT NOT NULL,
+  summary TEXT,
+  who TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mcp_history ON mcp_history(shul_id, id DESC);

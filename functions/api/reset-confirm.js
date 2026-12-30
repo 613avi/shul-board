@@ -1,5 +1,6 @@
 import { json, bad, now, hashPassword, logAudit } from '../_shared.js';
 import { readToken, burnToken } from '../_recovery.js';
+import { revokeAllTokens } from '../_mcp.js';
 
 // קביעת סיסמה חדשה מתוך קישור השחזור. האסימון חד-פעמי ותקף לשעה.
 export async function onRequestPost({ request, env }) {
@@ -23,6 +24,8 @@ export async function onRequestPost({ request, env }) {
   const { hash, salt } = await hashPassword(password);
   await env.DB.prepare('UPDATE shuls SET pass_hash = ?, pass_salt = ?, updated_at = ? WHERE id = ?')
     .bind(hash, salt, now(), shul.id).run();
+
+  await revokeAllTokens(env, shul.id);
 
   // שריפה אחרי ההצלחה: קישור אחד, שימוש אחד
   await burnToken(env, token);

@@ -69,7 +69,7 @@ body[data-theme="onyx"].display-body {
     padding: 0;
     border: 0;
     font-family: var(--gd-sans);
-    font-size: calc(var(--fs, 1) * 1.55vmin);
+    font-size: calc(var(--fs, 1) * var(--ts, 1) * 1.55vmin);
     font-weight: 600;
     letter-spacing: 0.32em;
     text-transform: uppercase;
@@ -87,7 +87,7 @@ body[data-theme="onyx"].display-body {
 }
 #display-root[data-style="gilded"] .card h2::after { background: linear-gradient(90deg, var(--gd-line), transparent); }
 /* עברית: אין אותיות גדולות, והמרווח הרחב מפרק מילים */
-html[dir="rtl"] #display-root[data-style="gilded"] .card h2 { letter-spacing: 0.06em; font-size: calc(var(--fs, 1) * 1.8vmin); }
+html[dir="rtl"] #display-root[data-style="gilded"] .card h2 { letter-spacing: 0.06em; font-size: calc(var(--fs, 1) * var(--ts, 1) * 1.8vmin); }
 
 /* ---------- טבלאות: זמנים, תפילות, שבת ---------- */
 #display-root[data-style="gilded"] table { border-collapse: collapse; width: 100%; }
@@ -222,7 +222,7 @@ html[dir="rtl"] #display-root[data-style="gilded"] .tefillot-card tr.next-minyan
     line-height: 1;
     color: var(--accent);
 }
-#display-root[data-style="gilded"] .display-header h1 { font-size: calc(var(--fs, 1) * 6vmin); }
+#display-root[data-style="gilded"] .display-header h1 { font-size: calc(var(--fs, 1) * var(--hs, 1) * 6vmin); }
 #display-root[data-style="gilded"] .display-header .sub { color: var(--text-dim); letter-spacing: 0.04em; }
 
 /* ---------- תאריך ---------- */

@@ -4,7 +4,7 @@
 export const SECTIONS = [
   'config', 'rooms', 'memorial', 'announcements',
   'special-times', 'zmanim-calendar', 'media-playlist', 'screens',
-  'dedications', 'shiurim', 'texts',
+  'dedications', 'shiurim', 'texts', 'shabbatot', 'members', 'needs', 'graphics',
 ];
 
 // רשת הפריסה של עורך המסכים. כל הקואורדינטות של הקוביות הן בתאים,
@@ -237,6 +237,10 @@ export const DEFAULTS = {
       weather: { enabled: false },
       sleep: { enabled: false, from: '23:30', to: '05:00' },
       textsSeconds: 15,         // קצב החלפת הטקסטים/ההקדשות
+      // כבויות גם להרשמות חדשות: תוספות שלא כל קהילה רוצה, והגבאי מדליק
+      parashaExtras: false,     // ליד הפרשה: שבת מברכים, ראש חודש, ערב ר״ח, חנוכה...
+      moladTime: false,         // בשבת מברכים: המולד בשעון רגיל, בלוח השבת
+      kiddushLevana: '',        // '' | '3' | '7' — "קידוש לבנה" ליד ערבית מוצ״ש, מכמה ימים אחרי המולד
     },
     // ימים ללא תחנון. כל הכללים דולקים כברירת מחדל — בית כנסת קיים לא מרגיש שינוי.
     // extra: ימים נוספים של הקהילה, במבנה של רשומת הנצחה ({ hebrewDay, hebrewMonth, label }).
@@ -248,6 +252,8 @@ export const DEFAULTS = {
       },
       extra: [],
     },
+    // פרטי בית הכנסת לקוביית "פרטי קשר". funds: קופות בנדרים פלוס — { name, number }
+    contact: { address: '', hotline: '', phone: '', email: '', funds: [] },
     // אשף ההקמה מוצג עד שהגבאי מסיים אותו (או מדלג עליו).
     setup: { done: false, step: 1 },
   },
@@ -280,6 +286,15 @@ export const DEFAULTS = {
   shiurim: { entries: [] },
   // טקסטים מתחלפים: הלכה יומית, פסוק, דבר תורה — { title, body }
   texts: { entries: [] },
+  // מידע לשבת מסוימת, לפי התאריך הלועזי של השבת: { 'YYYY-MM-DD': { note, speaker } }.
+  // note מוצג ליד הפרשה, speaker — מי דורש בליל שבת, אחרי prefix
+  shabbatot: { prefix: 'בליל שב״ק ידרוש', entries: {} },
+  // חברי בית הכנסת: { name, joined:'YYYY-MM-DD' }. מי שהצטרף ב-30 הימים האחרונים מודגש
+  members: { entries: [] },
+  // בקשות לתרומה: { title, amount, note }
+  needs: { entries: [] },
+  // גרפיקות חופשיות: { id, name, html, css }. מוצגות בקובייה graphic לפי graphicId
+  graphics: { entries: [] },
 
   // מסכים מתחלפים. enabled=false משאיר את הפריסה הקלאסית,
   // כך שבתי כנסת קיימים לא משתנים בלי שביקשו.

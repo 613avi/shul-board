@@ -17,7 +17,7 @@
 import { DEFAULTS, SECTIONS, GRID } from './_shared.js';
 
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '4.9.0';
+export const APP_VERSION = '4.10.0';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -92,6 +92,7 @@ const MIGRATIONS = {
 const KNOWN_BLOCKS = new Set([
   'header', 'zmanim', 'tefillot', 'memorial', 'mentions', 'announcements', 'upcoming', 'media', 'logo',
   'clock', 'date', 'shabbat', 'today', 'learning', 'dedications', 'shiurim', 'text', 'omer', 'weather', 'countdown',
+  'contact', 'members', 'needs', 'graphic',
 ]);
 const num = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -142,6 +143,12 @@ function normalizeBlock(b) {
   const y = clamp(num(b.y, 0), 0, GRID.rows - h);
   const out = { ...b, id: String(b.id || `b-${b.type}`), type: b.type, x, y, w, h };
   if (b.fonts !== undefined && !isObj(b.fonts)) delete out.fonts;
+  // גודל הטקסט בקובייה, ביחס לגודל הכללי
+  const scale = clamp(num(b.scale, 1), 0.5, 2);
+  if (scale === 1) delete out.scale; else out.scale = scale;
+  // גודל הכותרת, ביחס לגודל הכותרות הכללי
+  const titleScale = clamp(num(b.titleScale, 1), 0.5, 2);
+  if (titleScale === 1) delete out.titleScale; else out.titleScale = titleScale;
   if (typeof b.opacity === 'number') out.opacity = clamp(b.opacity, 0, 1);
   return out;
 }
@@ -151,6 +158,10 @@ const NORMALIZERS = {
     const c = deepDefaults(d, DEFAULTS.config);
     if (!isObj(c.zmanimOverrides)) c.zmanimOverrides = {};
     // אילו זמנים מוצגים — בדיוק כפי שנשמר. השלמה מברירת המחדל הייתה מוסיפה שורות לצג.
+    // עיצוב חופשי: מוכנס לדף כטקסט בתוך <style>. @import היה טוען קוד עיצוב שמשתנה מבחוץ
+    c.design.customCss = String(c.design.customCss || '').replace(/@import[^;]*;?/gi, '').slice(0, 30_000);
+    c.contact.funds = c.contact.funds.filter(isObj);
+    if (!['', '3', '7'].includes(c.display.kiddushLevana)) c.display.kiddushLevana = '';
     if (isObj(d?.displayedZmanim)) c.displayedZmanim = { ...d.displayedZmanim };
     return c;
   },
@@ -172,6 +183,19 @@ const NORMALIZERS = {
     return s;
   },
   texts: (d) => entriesArray(d),
+  members: (d) => entriesArray(d),
+  needs: (d) => entriesArray(d),
+  graphics: (d) => {
+    const g = entriesArray(d);
+    g.entries = g.entries.filter(e => e.id).slice(0, 60);
+    return g;
+  },
+  shabbatot: (d) => {
+    const s = deepDefaults(d, DEFAULTS.shabbatot);
+    s.entries = Object.fromEntries(Object.entries(s.entries)
+      .filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(v)));
+    return s;
+  },
   'media-playlist': (d) => {
     const p = deepDefaults(d, DEFAULTS['media-playlist']);
     p.entries = p.entries.filter(e => isObj(e) && typeof e.url === 'string');

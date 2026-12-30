@@ -77,7 +77,8 @@ window.SB_OFFLINE = (() => {
   function mediaUrls(bundle) {
     const found = new Set();
     const walk = (v) => {
-      if (typeof v === 'string') { if (/^\/m\/[A-Za-z0-9_-]+$/.test(v)) found.add(v); return; }
+      // גם בתוך טקסט: תמונה שמשולבת בקוד של גרפיקה או ב-CSS
+      if (typeof v === 'string') { for (const u of v.match(/\/m\/[A-Za-z0-9-]{36}/g) || []) found.add(u); return; }
       if (Array.isArray(v)) { v.forEach(walk); return; }
       if (v && typeof v === 'object') Object.values(v).forEach(walk);
     };

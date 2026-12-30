@@ -349,12 +349,16 @@
             <button data-tab="special"><span class="ico">📅</span>חגים ואירועים</button>
             <button data-tab="dedications"><span class="ico">🎗️</span>הקדשות וברכות</button>
             <button data-tab="shiurim"><span class="ico">📖</span>שיעורים</button>
+            <button data-tab="shabbatot"><span class="ico">🕎</span>שבתות</button>
+            <button data-tab="community"><span class="ico">🤝</span>חברים ותרומות</button>
             <button data-tab="texts"><span class="ico">📜</span>טקסטים מתחלפים</button>
             <div class="nav-group">מראה</div>
             <button data-tab="design"><span class="ico">🎨</span>מראה הצג</button>
+            <button data-tab="text"><span class="ico">🔠</span>טקסט וגלילה</button>
             <button data-tab="screens"><span class="ico">🖥️</span>מסכים ופריסה</button>
             <button data-tab="media"><span class="ico">🖼️</span>קבצים ומדיה</button>
             <div class="nav-group">מערכת</div>
+            <button data-tab="assistant"><span class="ico">🤖</span>עוזר AI</button>
             <button data-tab="installer"><span class="ico">💾</span>התקנה על המסך</button>
             <button data-tab="settings"><span class="ico">👥</span>חשבון</button>
         </nav>
@@ -465,6 +469,11 @@
                     </select>
                     <div class="desc">קובע את הפרשה, יום טוב שני, ההלל ומתי מתחילים "ותן טל ומטר". נקבע לבד כשבוחרים עיר או מאתרים כתובת.</div>
                 </div>
+            </div>
+            <div class="panel">
+                <h2>פרטי קשר</h2>
+                <p class="small">מוצגים בקובייה "פרטי קשר" (לשונית "מסכים ופריסה"). שדה ריק לא מוצג.</p>
+                <div id="contact-fields"></div>
             </div>
         </div>
 
@@ -656,6 +665,36 @@
             </div>
         </div>
 
+        <!-- שבתות -->
+        <div class="tab-content" data-tab="shabbatot">
+            <div class="panel">
+                <h2>שבתות קרובות</h2>
+                <p class="small">תוספת שתופיע ליד שם הפרשה, ומי דורש בליל שבת. כל רשומה מוצגת רק בשבוע שלה. שבת מברכים, ראש חודש וחנוכה אפשר להציג לבד: "מראה הצג" ← "מה מוצג על הלוח".</p>
+                <div id="shabbat-list"></div>
+            </div>
+        </div>
+
+        <!-- חברים ותרומות -->
+        <div class="tab-content" data-tab="community">
+            <div class="panel">
+                <h2>בקשות לתרומה</h2>
+                <p class="small">מוצגות בקובייה "בקשות לתרומה" (לשונית "מסכים ופריסה").</p>
+                <div id="needs-list"></div>
+                <button class="btn btn-ghost" id="add-need-btn" type="button">+ בקשה</button>
+            </div>
+            <div class="panel">
+                <h2>חברי בית הכנסת</h2>
+                <p class="small">מוצגים בקובייה "חברי בית הכנסת". מי שהצטרף ב-30 הימים האחרונים מודגש. שימו לב: כתובת הצג פתוחה לכל מי שיש לו אותה, ולכן גם השמות.</p>
+                <div id="members-list"></div>
+                <button class="btn btn-ghost" id="add-member-btn" type="button">+ חבר</button>
+                <div class="field" style="margin-top:12px;">
+                    <label for="members-paste">הוספת כמה שמות יחד — שם בכל שורה</label>
+                    <textarea id="members-paste" rows="4" style="width:100%;font:inherit;"></textarea>
+                    <button class="btn btn-ghost btn-sm" id="members-paste-btn" type="button">הוספה לרשימה</button>
+                </div>
+            </div>
+        </div>
+
         <!-- טקסטים מתחלפים -->
         <div class="tab-content" data-tab="texts">
             <div class="panel">
@@ -699,7 +738,7 @@
 
             <div class="panel">
                 <h2>כוונון עדין</h2>
-                <p class="small">כל שינוי כאן מותאם על גבי המראה שבחרתם.</p>
+                <p class="small">כל שינוי כאן מותאם על גבי המראה שבחרתם. גודל הטקסט, הגופנים והגלילה — בלשונית "טקסט וגלילה".</p>
                 <div class="tune-grid">
                     <div class="field">
                         <label>ערכת צבע</label>
@@ -714,20 +753,6 @@
                         <select id="d-layout"></select>
                         <div class="desc">כשמצב "מסכים מתחלפים" פעיל, הפריסה נקבעת שם.</div>
                     </div>
-                    <div class="field field-full">
-                        <label>גופן</label>
-                        <div class="chip-row" id="d-font-row"></div>
-                    </div>
-                    <div class="field field-full">
-                        <label for="d-font-file">גופנים משלכם</label>
-                        <div class="own-fonts" id="d-own-fonts"></div>
-                        <input type="file" id="d-font-file" accept=".ttf,.otf,.woff,.woff2">
-                        <div class="desc">קובץ TTF, OTF, WOFF או WOFF2, עד 5MB. הגופן יופיע בכל רשימות הגופנים. העלו רק גופן שמותר לכם להשתמש בו.</div>
-                    </div>
-                    <div class="field field-full">
-                        <label>גופן נפרד לחלקים בצג</label>
-                        <div class="font-parts" id="d-font-parts"></div>
-                    </div>
                     <div class="field">
                         <label for="d-accent">צבע הדגשה</label>
                         <div class="inline-controls">
@@ -735,24 +760,6 @@
                             <button class="btn btn-ghost btn-sm" id="d-accent-reset" type="button">חזרה לצבע הערכה</button>
                         </div>
                         <div class="desc">צבע הכותרות, השעות והפס התחתון.</div>
-                    </div>
-                    <div class="field">
-                        <label for="d-scale">גודל הטקסט</label>
-                        <div class="inline-controls">
-                            <input type="range" id="d-scale" min="70" max="150" step="5" value="100">
-                            <span class="range-val" id="d-scale-val">100%</span>
-                        </div>
-                        <div class="desc">למסך גדול שנצפה מרחוק הגדילו; למסך קטן או עמוס הקטינו.</div>
-                    </div>
-                    <div class="field">
-                        <label for="d-density">צפיפות</label>
-                        <select id="d-density">
-                            <option value="auto">אוטומטית</option>
-                            <option value="normal">רגילה</option>
-                            <option value="compact">צפופה</option>
-                            <option value="dense">צפופה מאוד</option>
-                        </select>
-                        <div class="desc">כמה מקום תופסים המסגרות, הכותרות והרווחים בין השורות. "אוטומטית" צופפת לגמרי במסך קטן, ובמסך גדול רק כשהתוכן לא נכנס.</div>
                     </div>
                 </div>
             </div>
@@ -778,6 +785,13 @@
                     <label class="check-row"><input type="checkbox" id="f-nextHighlight"> <span>הדגשת התפילה הבאה<span class="desc">המניין הקרוב מודגש עם "בעוד X דק׳", תפילות שעברו מעומעמות</span></span></label>
                     <label class="check-row"><input type="checkbox" id="f-hidePast"> <span>הסתרת תפילות שעברו<span class="desc">מציג רק את מה שעוד לפניכם היום</span></span></label>
                     <label class="check-row"><input type="checkbox" id="f-extendedMentions"> <span>תחנון והלל בשורת ההזכרות<span class="desc">"אין תחנון", "חצי הלל", "הלל שלם" לפי הלוח</span></span></label>
+                    <label class="check-row"><input type="checkbox" id="f-parashaExtras"> <span>תוספות ליד שם הפרשה<span class="desc">שבת מברכים, ראש חודש, ערב ראש חודש, חנוכה ושבתות מיוחדות</span></span></label>
+                    <label class="check-row"><input type="checkbox" id="f-moladTime"> <span>זמן המולד בלוח השבת<span class="desc">בשבת מברכים, בשעון רגיל: "ליל שישי כ״ט טבת, בשעה 23:34"</span></span></label>
+                    <label class="check-row"><span>קידוש לבנה ליד ערבית מוצ״ש <select id="f-kiddushLevana">
+                        <option value="">לא להציג</option>
+                        <option value="3">מ-3 ימים אחרי המולד</option>
+                        <option value="7">מ-7 ימים אחרי המולד</option>
+                    </select><span class="desc">במוצאי השבת הראשון שמתאים בכל חודש</span></span></label>
                     <label class="check-row"><input type="checkbox" id="d-show-upcoming"> <span>אירוע קרוב בתחתית המסך<span class="desc">למשל "ראש השנה תשפ״ז · בעוד 10 ימים"</span></span></label>
                     <label class="check-row"><input type="checkbox" id="d-header-logo"> <span>הלוגו ליד שם בית הכנסת<span class="desc">במצב מסכים, קוביית לוגו נפרדת מחליפה אותו</span></span></label>
                     <label class="check-row"><input type="checkbox" id="f-weather"> <span>מזג אוויר<span class="desc">לקוביית "מזג אוויר": טמפרטורה ותחזית לפי המיקום (Open-Meteo)</span></span></label>
@@ -796,10 +810,6 @@
                 </div>
                 <div class="desc">הצג מציג מסך שחור עם שעון קטן בין השעות האלה. חוסך את המסך ולא מאיר את בית הכנסת בלילה.</div>
 
-                <h3>קצב ההחלפה</h3>
-                <div class="inline-controls">
-                    <label>שניות לכל הקדשה / טקסט <input type="number" id="f-textsSeconds" min="4" max="120" style="width:80px;"></label>
-                </div>
             </div>
 
             <div class="panel">
@@ -835,6 +845,128 @@
                     <select id="d-logo"></select>
                     <div class="desc">הלוגו מוצג במצב "מסכים מתחלפים" על ידי הוספת קובייה מסוג לוגו (יש תבנית מוכנה "עם לוגו").</div>
                 </div>
+            </div>
+        </div>
+
+        <!-- טקסט וגלילה -->
+        <div class="tab-content" data-tab="text">
+            <div class="sc-tabs tt-switch">
+                <button type="button" class="sc-tab active" data-tt="board">ברירות מחדל לכל הלוח</button>
+                <button type="button" class="sc-tab" data-tt="box">קובייה מסוימת</button>
+            </div>
+            <div class="panel" id="tt-board">
+                <h2>ברירות המחדל לכל הלוח</h2>
+                <p class="small">חל על כל הקוביות, חוץ ממה ששיניתם לקובייה מסוימת.</p>
+                <div class="tune-grid">
+                    <div class="field">
+                        <label for="d-scale">גודל הטקסט</label>
+                        <div class="inline-controls">
+                            <input type="range" id="d-scale" min="70" max="150" step="5" value="100">
+                            <span class="range-val" id="d-scale-val">100%</span>
+                        </div>
+                        <div class="desc">למסך גדול שנצפה מרחוק הגדילו; למסך קטן או עמוס הקטינו.</div>
+                    </div>
+                    <div class="field">
+                        <label for="d-titleScale">גודל הכותרות</label>
+                        <div class="inline-controls">
+                            <input type="range" id="d-titleScale" min="50" max="200" step="5" value="100">
+                            <span class="range-val" id="d-titleScale-val">100%</span>
+                        </div>
+                        <div class="desc">הכותרת שבראש כל קובייה, כמו "זמני תפילות". נוסף על גודל הטקסט.</div>
+                    </div>
+                    <div class="field">
+                        <label for="d-headerScale">גודל שם בית הכנסת</label>
+                        <div class="inline-controls">
+                            <input type="range" id="d-headerScale" min="50" max="200" step="5" value="100">
+                            <span class="range-val" id="d-headerScale-val">100%</span>
+                        </div>
+                        <div class="desc">הכותרת הראשית בראש הלוח. נוסף על גודל הטקסט.</div>
+                    </div>
+                    <div class="field">
+                        <label for="d-density">צפיפות</label>
+                        <select id="d-density">
+                            <option value="auto">אוטומטית</option>
+                            <option value="normal">רגילה</option>
+                            <option value="compact">צפופה</option>
+                            <option value="dense">צפופה מאוד</option>
+                        </select>
+                        <div class="desc">כמה מקום תופסים המסגרות, הכותרות והרווחים בין השורות. "אוטומטית" צופפת לגמרי במסך קטן, ובמסך גדול רק כשהתוכן לא נכנס.</div>
+                    </div>
+                    <div class="field">
+                        <label for="d-scroll">מהירות הגלילה בקוביות</label>
+                        <select id="d-scroll">
+                            <option value="slower">איטית מאוד</option>
+                            <option value="slow">איטית</option>
+                            <option value="normal">רגילה</option>
+                            <option value="fast">מהירה</option>
+                            <option value="faster">מהירה מאוד</option>
+                            <option value="off">בלי גלילה (התוכן נחתך)</option>
+                        </select>
+                        <div class="desc">קובייה שהתוכן שלה ארוך ממנה נגללת לאט למעלה.</div>
+                    </div>
+                    <div class="field">
+                        <label for="d-tickerSpeed">מהירות פס ההודעות</label>
+                        <select id="d-tickerSpeed">
+                            <option value="slower">איטית מאוד</option>
+                            <option value="slow">איטית</option>
+                            <option value="normal">רגילה</option>
+                            <option value="fast">מהירה</option>
+                            <option value="faster">מהירה מאוד</option>
+                        </select>
+                        <div class="desc">הטקסט הרץ בתחתית המסך.</div>
+                    </div>
+                    <div class="field field-full">
+                        <label>גופן</label>
+                        <div class="chip-row" id="d-font-row"></div>
+                    </div>
+                    <div class="field field-full">
+                        <label for="d-font-file">גופנים משלכם</label>
+                        <div class="own-fonts" id="d-own-fonts"></div>
+                        <input type="file" id="d-font-file" accept=".ttf,.otf,.woff,.woff2">
+                        <div class="desc">קובץ TTF, OTF, WOFF או WOFF2, עד 5MB. הגופן יופיע בכל רשימות הגופנים. העלו רק גופן שמותר לכם להשתמש בו.</div>
+                    </div>
+                    <div class="field field-full">
+                        <label>גופן נפרד לחלקים בצג</label>
+                        <div class="font-parts" id="d-font-parts"></div>
+                    </div>
+                </div>
+                <h3>קצב ההחלפה</h3>
+                <div class="inline-controls">
+                    <label>שניות לכל הקדשה / טקסט <input type="number" id="f-textsSeconds" min="4" max="120" style="width:80px;"></label>
+                </div>
+            </div>
+            <div class="panel" id="tt-box" hidden>
+                <h2>קובייה מסוימת</h2>
+                <p class="small" id="bt-hint"></p>
+                <div class="sc-tabs" id="bt-screens"></div>
+                <div id="bt-list"></div>
+            </div>
+        </div>
+
+        <!-- עוזר AI -->
+        <div class="tab-content" data-tab="assistant">
+            <div class="panel">
+                <h2>חיבור עוזר AI</h2>
+                <p class="small">עוזר מחובר יכול לקרוא ולערוך את הלוח בשבילכם: זמנים, הודעות, סידור המסך, מראה וגרפיקות חדשות. מתאים ל-Claude, ל-ChatGPT ולכל כלי שתומך ב-MCP. אין לו גישה לסיסמה ולחשבון.</p>
+                <div class="inline-controls">
+                    <input type="text" id="ai-name" maxlength="40" placeholder="שם לחיבור, למשל: Claude שלי">
+                    <button class="btn btn-primary btn-sm" id="ai-create" type="button">יצירת חיבור</button>
+                </div>
+                <div class="desc" id="ai-msg"></div>
+                <div id="ai-new" hidden></div>
+                <h3>עוזרים מחוברים</h3>
+                <div id="ai-tokens"></div>
+            </div>
+            <div class="panel">
+                <h2>שינויים שעוזרים עשו</h2>
+                <p class="small">שחזור מחזיר את החלק הזה של הלוח למצב שלפני השינוי. גם מה שנשמר בו אחר כך יתבטל.</p>
+                <div id="ai-history"></div>
+            </div>
+            <div class="panel">
+                <h2>גרפיקות חופשיות</h2>
+                <p class="small">עיצובים ב-HTML, CSS ו-SVG. בקשו מהעוזר ליצור אחת, או הדביקו קוד. מציגים אותן בקובייה "גרפיקה חופשית" (לשונית "מסכים ופריסה").</p>
+                <div id="graphics-list"></div>
+                <button class="btn btn-ghost" id="add-graphic-btn" type="button">+ גרפיקה</button>
             </div>
         </div>
 
