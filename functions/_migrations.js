@@ -17,7 +17,7 @@
 import { DEFAULTS, SECTIONS, GRID } from './_shared.js';
 
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '4.11.1';
+export const APP_VERSION = '4.12.0';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -161,6 +161,7 @@ const NORMALIZERS = {
     // עיצוב חופשי: מוכנס לדף כטקסט בתוך <style>. @import היה טוען קוד עיצוב שמשתנה מבחוץ
     c.design.customCss = String(c.design.customCss || '').replace(/@import[^;]*;?/gi, '').slice(0, 30_000);
     c.contact.funds = c.contact.funds.filter(isObj);
+    if (!['', 'tuk', 'marz', 'tash', 'rosh'].includes(c.display.moladMethod)) c.display.moladMethod = '';
     if (!['', '3', '7'].includes(c.display.kiddushLevana)) c.display.kiddushLevana = '';
     if (isObj(d?.displayedZmanim)) c.displayedZmanim = { ...d.displayedZmanim };
     return c;

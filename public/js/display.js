@@ -3,7 +3,7 @@
 
 (() => {
   const _offline = (() => { try { return window.SHUL_OFFLINE || null; } catch { return null; } })();
-  const { HDate, GeoLocation, Zmanim, HebrewCalendar, flags, Locale, gematriya, Molad, Location } = window.hebcal;
+  const { HDate, GeoLocation, Zmanim, HebrewCalendar, flags, Locale, gematriya, Location } = window.hebcal;
   // תרגום עם נפילה לאחור: בעברית, ובכל מפתח שאין לו תרגום, מוחזר הטקסט שכבר
   // כתוב כאן. כך מחרוזת חדשה אף פעם לא מופיעה כמפתח חשוף על הצג.
   const T = (key, heb, vars) => (window.SB_I18N?.has(key) ? window.SB_I18N.t(key, vars) : heb);
@@ -79,6 +79,7 @@
   // מעבר לזמני היום, בעתים לבינה גם הדלקת נרות מעוגלת לדקה, וצום מסתיים בארץ ב-4.61°
   // ובחו״ל לפי מנהג העיר. מיגרציה 6 משאירה כל בית כנסת שנרשם לפני השינוי על
   // 'classic', כך שהזמנים בצג שלו לא זזים בלי שביקש.
+  const MOLAD = window.SB_MOLAD;
   const { ALOT72, FAST_END_IL, byDeg } = P.ZMAN_CALC;
   const itimMethod = () => state.config?.location?.zmanimMethod !== 'classic';
 
@@ -565,32 +566,37 @@
     return [m === 6 ? y + 1 : y, m === HDate.monthsInYear(y) ? 1 : m + 1];
   }
 
-  // רגע המולד כשעון רגיל של בית הכנסת. המולד נמסר בשעון ירושלים הממוצע, שמקדים את
-  // שעון גריניץ׳ ב-2:20:56 (ולכן כ-21 דקות לפני שעון החורף של ישראל).
-  function moladDate(year, month) {
-    const molad = new Molad(year, month);
-    const rc = new HDate(1, month, year);
-    const g = rc.greg();
-    const back = (rc.getDay() - molad.getDow() + 7) % 7;
-    return shifted(new Date(Date.UTC(g.getFullYear(), g.getMonth(), g.getDate() - back,
-      molad.getHour(), molad.getMinutes(), molad.getChalakim() * 10 / 3) - (2 * 3600 + 20 * 60 + 56) * 1000));
+  // ---------- המולד (molad.js): מוכרז, מתורגם לשעון שלנו, ואמיתי ----------
+  // "ליל שישי" / "יום שישי" / "מוצאי שבת". באנגלית הלילה נקרא על היום שלפניו: Thursday night
+  function moladDay(dow, night) {
+    if (uiLang() === 'en') return !night ? dowName(dow) : dow === 0 ? 'Motzei Shabbos' : `${dowName((dow + 6) % 7)} night`;
+    return !night ? `יום ${dowName(dow)}` : dow === 0 ? 'מוצאי שבת' : `ליל ${dowName(dow)}`;
+  }
+  // שיטת התרגום: מה שהגבאי בחר, ואם לא בחר לפי שיטת הזמנים. עתים לבינה הולך לפי הגרימ״ט
+  const moladMethod = () => {
+    const m = state.config.display?.moladMethod;
+    return MOLAD.METHODS.includes(m) ? m : itimMethod() ? 'tuk' : 'marz';
+  };
+  // רגע (ms) → "ליל שישי כ״ט טבת, בשעה 23:40", בשעון ובשקיעה של בית הכנסת
+  function moladWhen(ms) {
+    const at = shifted(new Date(ms)), day = dayZmanim(at);
+    // מהשקיעה זה כבר היום העברי הבא, ועד עלות השחר עדיין "ליל"
+    const evening = at >= day.sunset(), night = evening || at < byDeg(day.z, ALOT72, true);
+    let hd = new HDate(at);
+    if (evening) hd = hd.next();
+    const time = showT(fmtTime(at)), dow = moladDay(hd.getDay(), night);
+    return uiLang() === 'en' ? `${dow}, ${hd.render('ashkenazi').replace(/,.*$/, '')}, ${time}`
+      : `${dow} ${hebDay(hd.getDate())} ${stripNikud(hebMonth(hd))}, בשעה ${time}`;
   }
 
-  // "המולד של חודש שבט: ליל שישי כ״ט טבת, בשעה 23:34" — רק בשבת מברכים
+  // "המולד של חודש שבט: ליל שישי כ״ט טבת, בשעה 23:40" — רק בשבת מברכים
   function moladText(shabbatHd) {
     try {
       if (!todayEvents(shabbatHd).some(e => e.getFlags() & flags.SHABBAT_MEVARCHIM)) return '';
-      const [y, m] = nextHebMonth(shabbatHd);
-      const at = moladDate(y, m);
-      // מהשקיעה זה כבר היום העברי הבא, ועד הבוקר עדיין "ליל"
-      const evening = at >= dayZmanim(at).sunset();
-      const night = evening || at.getHours() < 5;
-      let hd = new HDate(at);
-      if (evening) hd = hd.next();
-      const month = stripNikud(hebMonth(new HDate(1, m, y))), time = showT(fmtTime(at)), dow = dowName(hd.getDay());
-      return uiLang() === 'en'
-        ? `Molad ${new HDate(1, m, y).getMonthName()}: ${night ? 'eve of ' : ''}${dow}, ${hd.render('ashkenazi').replace(/,.*$/, '')}, ${time}`
-        : `המולד של חודש ${month}: ${night ? 'ליל' : 'יום'} ${dow} ${hebDay(hd.getDate())} ${stripNikud(hebMonth(hd))}, בשעה ${time}`;
+      const [y, m] = nextHebMonth(shabbatHd), en = uiLang() === 'en', first = new HDate(1, m, y);
+      const out = [`${en ? `Molad ${first.getMonthName()}` : `המולד של חודש ${stripNikud(hebMonth(first))}`}: ${moladWhen(MOLAD.translated(y, m, moladMethod()))}`];
+      if (flag('moladTrue')) out.push(`${en ? 'True molad' : 'המולד האמיתי'}: ${moladWhen(MOLAD.trueMolad(y, m))}`);
+      return out.join(' · ');
     } catch { return ''; }
   }
 
@@ -606,8 +612,8 @@
       const hd = new HDate(at).next();
       const m = hd.getMonth(), d = hd.getDate();
       if ((m === 5 || m === 7) && d <= 10) return false;
-      const molad = moladDate(hd.getFullYear(), m);
-      if (at < addMinutes(molad, days * 1440) || at > addMinutes(molad, 14 * 1440 + 18 * 60 + 22)) return false;
+      const kl = MOLAD.levana(hd.getFullYear(), m, moladMethod());
+      if (at < shifted(new Date(days === 7 ? kl.from7 : kl.from3)) || at > shifted(new Date(kl.rama))) return false;
       if (todayEvents(hd).some(e => e.getFlags() & flags.CHAG)) return false;
       if (!first) return true;
       const prev = new Date(saturday); prev.setDate(prev.getDate() - 7);
@@ -635,12 +641,11 @@
     if (mevarchim) {
       items.push({ text: evText(mevarchim) });
       try {
-        // המולד של החודש הבא
-        const molad = new Molad(...nextHebMonth(hdate));
-        const dow = dowName(molad.getDow());
-        const hh = String(molad.getHour()).padStart(2, '0'), mm = String(molad.getMinutes()).padStart(2, '0');
-        items.push({ text: T('display.molad', `המולד: יום ${dow}, ${hh}:${mm} ו-${molad.getChalakim()} חלקים`,
-          { dow, time: `${hh}:${mm}`, chalakim: molad.getChalakim() }) });
+        // המולד של החודש הבא, כפי שמכריזים
+        const a = MOLAD.announced(...nextHebMonth(hdate));
+        const when = moladDay(a.dow, a.night);
+        items.push({ text: T('display.molad', `המולד: ${when}, בשעה ${a.hour12}, ${a.minute} דקות${a.chelek === 1 ? ' וחלק אחד' : a.chelek ? ` ו-${a.chelek} חלקים` : ''}`,
+          { when, hour: a.hour12, minutes: a.minute, chalakim: a.chelek }) });
       } catch {}
     }
     return items;

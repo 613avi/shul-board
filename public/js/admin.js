@@ -931,7 +931,7 @@
   }
 
   // ---------- "מה מוצג על הלוח": תכונות הצג ----------
-  const FEATURE_FLAGS = ['todayLine', 'fastTimes', 'nextHighlight', 'hidePast', 'extendedMentions', 'time12', 'parashaExtras', 'moladTime'];
+  const FEATURE_FLAGS = ['todayLine', 'fastTimes', 'nextHighlight', 'hidePast', 'extendedMentions', 'time12', 'parashaExtras', 'moladTime', 'moladTrue'];
   const disp = () => {
     const c = state.data.config;
     if (!c.display || typeof c.display !== 'object') c.display = {};
@@ -942,6 +942,7 @@
     if (!qs('#features-panel')) return;
     const d = disp();
     for (const k of FEATURE_FLAGS) { const cb = qs(`#f-${k}`); if (cb) cb.checked = !!d[k]; }
+    const mm = qs('#f-moladMethod'); if (mm) { mm.value = d.moladMethod || ''; if (mm.selectedIndex < 0) mm.value = ''; }
     const kl = qs('#f-kiddushLevana'); if (kl) kl.value = ['3', '7'].includes(d.kiddushLevana) ? d.kiddushLevana : '';
     const w = qs('#f-weather'); if (w) w.checked = !!(d.weather && d.weather.enabled);
     const wf = qs('#f-weatherF'); if (wf) wf.checked = d.weather?.unit === 'f';
@@ -1002,6 +1003,7 @@
       const cb = qs(`#f-${k}`);
       if (cb) cb.addEventListener('change', () => { disp()[k] = cb.checked; markDirty(); pushDesignPreview(); });
     }
+    qs('#f-moladMethod')?.addEventListener('change', (e) => { disp().moladMethod = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-kiddushLevana')?.addEventListener('change', (e) => { disp().kiddushLevana = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-weather').addEventListener('change', (e) => { disp().weather = { ...(disp().weather || {}), enabled: e.target.checked }; markDirty(); pushDesignPreview(); });
     qs('#f-weatherF')?.addEventListener('change', (e) => { disp().weather = { ...(disp().weather || {}), unit: e.target.checked ? 'f' : 'c' }; markDirty(); pushDesignPreview(); });
