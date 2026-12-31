@@ -106,7 +106,7 @@ window.SB_I18N = (() => {
     'display.mention.molad': 'Molad',
     'display.mention.fastStart': 'Fast begins',
     'display.mention.fastEnd': 'Fast ends',
-    'display.molad': 'Molad: {when}, {minutes} min. and {chalakim} chalakim after {hour}',
+    'display.moladSaid': '{when}, {minutes} min. and {chalakim} chalakim after {hour}',
     'display.today.regular': 'a regular day',
 
     'display.dow.0': 'Sunday',

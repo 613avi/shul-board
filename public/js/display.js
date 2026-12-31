@@ -589,7 +589,26 @@
       : `${dow} ${hebDay(hd.getDate())} ${stripNikud(hebMonth(hd))}, בשעה ${time}`;
   }
 
-  // "המולד של חודש שבט: ליל שישי כ״ט טבת, בשעה 23:40" — רק בשבת מברכים
+  // כפי שמכריזים: "ליל שישי, בשעה 11, 55 דקות ו-5 חלקים"
+  function moladSaid(y, m) {
+    const a = MOLAD.announced(y, m), when = moladDay(a.dow, a.night);
+    return T('display.moladSaid', `${when}, בשעה ${a.hour12}, ${a.minute} דקות${a.chelek === 1 ? ' וחלק אחד' : a.chelek ? ` ו-${a.chelek} חלקים` : ''}`,
+      { when, hour: a.hour12, minutes: a.minute, chalakim: a.chelek });
+  }
+
+  // המולד בלוח השבת ובמייל לקהילה, שורה לכל אחד: כפי שמכריזים, בשעון שלנו, והאמיתי. רק בשבת מברכים
+  function moladLines(shabbatHd) {
+    try {
+      if (!todayEvents(shabbatHd).some(e => e.getFlags() & flags.SHABBAT_MEVARCHIM)) return [];
+      const [y, m] = nextHebMonth(shabbatHd), en = uiLang() === 'en', first = new HDate(1, m, y);
+      const out = [`${en ? `Molad ${first.getMonthName()}` : `מולד ${stripNikud(hebMonth(first))}`}: ${moladSaid(y, m)}`,
+        `${en ? 'On our clock' : 'בשעון שלנו'}: ${moladWhen(MOLAD.translated(y, m, moladMethod()))}`];
+      if (flag('moladTrue')) out.push(`${en ? 'True molad' : 'המולד האמיתי'}: ${moladWhen(MOLAD.trueMolad(y, m))}`);
+      return out;
+    } catch { return []; }
+  }
+
+  // לתבניות הגרפיות ({{molad}}), בשורה אחת: "המולד של חודש שבט: ליל שישי כ״ט טבת, בשעה 23:40" — רק בשבת מברכים
   function moladText(shabbatHd) {
     try {
       if (!todayEvents(shabbatHd).some(e => e.getFlags() & flags.SHABBAT_MEVARCHIM)) return '';
@@ -642,10 +661,7 @@
       items.push({ text: evText(mevarchim) });
       try {
         // המולד של החודש הבא, כפי שמכריזים
-        const a = MOLAD.announced(...nextHebMonth(hdate));
-        const when = moladDay(a.dow, a.night);
-        items.push({ text: T('display.molad', `המולד: ${when}, בשעה ${a.hour12}, ${a.minute} דקות${a.chelek === 1 ? ' וחלק אחד' : a.chelek ? ` ו-${a.chelek} חלקים` : ''}`,
-          { when, hour: a.hour12, minutes: a.minute, chalakim: a.chelek }) });
+        items.push({ text: `${uiLang() === 'en' ? 'Molad' : 'המולד'}: ${moladSaid(...nextHebMonth(hdate))}` });
       } catch {}
     }
     return items;
@@ -1240,7 +1256,7 @@
     if (ctx.havdalahRT) addFixed(T('display.shabbat.havdalahRT', 'צאת השבת (ר״ת)'), ctx.havdalahRT);
     add(T('display.prayer.arvitMotzash', 'ערבית מוצ״ש'), 'arvitMotzashOffsets', 6);
     rows.push(...rows.splice(motzash).sort(byMinute));
-    return { ctx, rows, perRoom, par, special, molad: flag('moladTime') ? moladText(shabbatHd) : '' };
+    return { ctx, rows, perRoom, par, special, molad: flag('moladTime') ? moladLines(shabbatHd) : [] };
   }
 
   // פרטי בית הכנסת שמולאו: [תווית, ערך, משמאל לימין]. לקוביית "פרטי בית הכנסת" ולמייל לקהילה
@@ -1275,7 +1291,7 @@
       .filter(k => state.config.displayedZmanim?.[k] && zm[k]?.time)
       .map(k => `${T(`display.zmanim.${k}`, ZMANIM_DEFS.find(d => d.key === k).label)}: ${plain(showT(zm[k].time))}`);
     if (shma.length) lines.push('', ...shma);
-    if (molad) lines.push('', plain(molad));
+    if (molad.length) lines.push('', ...molad.map(plain));
     const name = state.config.synagogueName || '';
     lines.push('', ...(name ? [name] : []), ...contactRows().map(([label, value]) => `${label}: ${String(value).trim()}`));
     return { subject: `${en ? 'Zmanim' : 'זמני'} ${title}${name ? ` · ${name}` : ''}`, text: lines.join('\n') };
@@ -1898,7 +1914,7 @@
         const name = (r) => r.label + (r.room && perRoom.size > 1 ? ` <small class="sh-room">${escapeText(r.room)}</small>` : '') + noteHtml(r.note);
 
         const parLine = [par && stripNikud(par), ...special].filter(Boolean).join(' · ');
-        const parHtml = (parLine ? `<div class="sh-parasha">${parLine}</div>` : '') + (molad ? `<div class="sh-molad">${molad}</div>` : '');
+        const parHtml = (parLine ? `<div class="sh-parasha">${parLine}</div>` : '') + (molad.length ? `<div class="sh-molad">${molad.map(x => `<div>${x}</div>`).join('')}</div>` : '');
         const rowsHtml = block.rows === 'zmanim'
           ? `<table class="sh-table"><tbody>${rows.map(r => r.speaker ? `<tr class="speaker-line"><td colspan="2">${escapeText(r.speaker)}</td></tr>` : `<tr class="${cls(r)}"><td>${name(r)}${badge(r)}</td><td>${r.shown}</td></tr>`).join('')}</tbody></table>`
           : rows.map(r => r.speaker ? `<div class="speaker-line">${escapeText(r.speaker)}</div>` : `<div class="sh-row ${cls(r)}"><span>${name(r)}${badge(r)}</span><b>${r.shown}</b></div>`).join('');
