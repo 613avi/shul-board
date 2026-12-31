@@ -17,7 +17,7 @@
 import { DEFAULTS, SECTIONS, GRID } from './_shared.js';
 
 export const SCHEMA_VERSION = 6;
-export const APP_VERSION = '4.13.0';
+export const APP_VERSION = '4.14.0';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -149,6 +149,7 @@ function normalizeBlock(b) {
   // גודל הכותרת, ביחס לגודל הכותרות הכללי
   const titleScale = clamp(num(b.titleScale, 1), 0.5, 2);
   if (titleScale === 1) delete out.titleScale; else out.titleScale = titleScale;
+  if (b.big !== undefined && b.big !== 'time') delete out.big;
   if (typeof b.opacity === 'number') out.opacity = clamp(b.opacity, 0, 1);
   return out;
 }
@@ -162,6 +163,7 @@ const NORMALIZERS = {
     c.design.customCss = String(c.design.customCss || '').replace(/@import[^;]*;?/gi, '').slice(0, 30_000);
     c.contact.funds = c.contact.funds.filter(isObj);
     if (!['', 'tuk', 'marz', 'tash', 'rosh'].includes(c.display.moladMethod)) c.display.moladMethod = '';
+    if (!['', 'clock'].includes(c.display.moladShow)) c.display.moladShow = '';
     if (!['', '3', '7'].includes(c.display.kiddushLevana)) c.display.kiddushLevana = '';
     if (isObj(d?.displayedZmanim)) c.displayedZmanim = { ...d.displayedZmanim };
     return c;

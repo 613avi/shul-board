@@ -596,13 +596,15 @@
       { when, hour: a.hour12, minutes: a.minute, chalakim: a.chelek });
   }
 
-  // המולד בלוח השבת ובמייל לקהילה, שורה לכל אחד: כפי שמכריזים, בשעון שלנו, והאמיתי. רק בשבת מברכים
+  // המולד בלוח השבת ובמייל לקהילה, שורה לכל אחד: כפי שמכריזים, בשעון שלנו, והאמיתי. רק בשבת מברכים.
+  // display.moladShow: '' — שניהם, 'clock' — רק בשעון שלנו
   function moladLines(shabbatHd) {
     try {
       if (!todayEvents(shabbatHd).some(e => e.getFlags() & flags.SHABBAT_MEVARCHIM)) return [];
       const [y, m] = nextHebMonth(shabbatHd), en = uiLang() === 'en', first = new HDate(1, m, y);
-      const out = [`${en ? `Molad ${first.getMonthName()}` : `מולד ${stripNikud(hebMonth(first))}`}: ${moladSaid(y, m)}`,
-        `${en ? 'On our clock' : 'בשעון שלנו'}: ${moladWhen(MOLAD.translated(y, m, moladMethod()))}`];
+      const name = en ? `Molad ${first.getMonthName()}` : `מולד ${stripNikud(hebMonth(first))}`, clock = moladWhen(MOLAD.translated(y, m, moladMethod()));
+      const out = state.config.display?.moladShow === 'clock' ? [`${name}: ${clock}`]
+        : [`${name}: ${moladSaid(y, m)}`, `${en ? 'On our clock' : 'בשעון שלנו'}: ${clock}`];
       if (flag('moladTrue')) out.push(`${en ? 'True molad' : 'המולד האמיתי'}: ${moladWhen(MOLAD.trueMolad(y, m))}`);
       return out;
     } catch { return []; }
@@ -2089,17 +2091,22 @@
         : `<div class="blk-empty">${escapeText(T('display.members.empty', 'לא הוזנו חברים'))}</div>`;
       wrap.appendChild(card);
     },
+    // big: '' — הספירה לאחור בגדול והשעה מתחתיה, 'time' — השעה בגדול והספירה מתחתיה
     countdown(block, wrap) {
       const { card, body } = mkCard('countdown', cardTitle(block, ''));
+      if (block.big === 'time') card.dataset.big = 'time';
       body.innerHTML = '<div class="cd-label"></div><div class="cd-name"></div><div class="cd-time"></div><div class="cd-at"></div>';
       wrap.appendChild(card);
       const time = body.querySelector('.cd-time');
-      fitFont(time, wrap, 0.22, 0.4);
+      // גופן רחב עם שעות ("1:38:59") — מכווצים עד שנכנס ברוחב. tickClocks קורא שוב כשהאורך משתנה
+      card._fit = () => {
+        fitFont(time, wrap, 0.22, 0.4);
+        const range = document.createRange(); range.selectNodeContents(time);
+        const width = range.getBoundingClientRect().width, avail = wrap.clientWidth * 0.88;
+        if (avail && width > avail) time.style.fontSize = `${Math.max(12, parseFloat(time.style.fontSize) * avail / width)}px`;
+      };
       tickClocks();
-      // גופן רחב עם שעות ("1:38:59") — מכווצים עד שנכנס ברוחב
-      const range = document.createRange(); range.selectNodeContents(time);
-      const width = range.getBoundingClientRect().width, avail = wrap.clientWidth * 0.88;
-      if (avail && width > avail) time.style.fontSize = `${Math.max(12, parseFloat(time.style.fontSize) * avail / width)}px`;
+      card._fit();
     },
   };
 
@@ -2182,8 +2189,15 @@
         name.textContent = `${next.group}${state.rooms.length > 1 ? ' · ' + next.roomName : ''}`;
         const left = hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(mm).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
         // תא ברוחב קבוע לכל ספרה — בגופן שבו "1" צר, השעון היה זז כל שנייה
-        if (time.textContent !== left) time.innerHTML = left.replace(/\d/g, '<i>$&</i>');
-        at.textContent = next.tomorrow
+        const byTime = c.dataset.big === 'time', big = byTime ? showT(next.time) : left;
+        if (time.textContent !== big) {
+          const resize = time.textContent.length !== big.length;
+          time.innerHTML = big.replace(/\d/g, '<i>$&</i>');
+          if (resize) c._fit?.();
+        }
+        at.textContent = byTime
+          ? (next.tomorrow ? T('display.countdown.leftTomorrow', `מחר, בעוד ${left}`, { left }) : T('display.countdown.left', `בעוד ${left}`, { left }))
+          : next.tomorrow
           ? T('display.countdown.atTomorrow', `מחר בשעה ${showT(next.time)}`, { time: showT(next.time) })
           : T('display.countdown.at', `בשעה ${showT(next.time)}`, { time: showT(next.time) });
       });
