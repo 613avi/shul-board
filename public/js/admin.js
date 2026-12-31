@@ -938,11 +938,15 @@
     return c.display;
   };
 
+  // הבחירה מה להציג מהמולד — רק כשהמולד מוצג בלוח השבת
+  const showMoladChoice = () => { const r = qs('#f-moladShow-row'); if (r) r.style.display = disp().moladTime ? '' : 'none'; };
+
   function renderFeatures() {
     if (!qs('#features-panel')) return;
     const d = disp();
     for (const k of FEATURE_FLAGS) { const cb = qs(`#f-${k}`); if (cb) cb.checked = !!d[k]; }
     const mm = qs('#f-moladMethod'); if (mm) { mm.value = d.moladMethod || ''; if (mm.selectedIndex < 0) mm.value = ''; }
+    const ms = qs('#f-moladShow'); if (ms) { ms.value = d.moladShow === 'clock' ? 'clock' : ''; showMoladChoice(); }
     const kl = qs('#f-kiddushLevana'); if (kl) kl.value = ['3', '7'].includes(d.kiddushLevana) ? d.kiddushLevana : '';
     const w = qs('#f-weather'); if (w) w.checked = !!(d.weather && d.weather.enabled);
     const wf = qs('#f-weatherF'); if (wf) wf.checked = d.weather?.unit === 'f';
@@ -1001,8 +1005,9 @@
     if (!qs('#features-panel')) return;
     for (const k of FEATURE_FLAGS) {
       const cb = qs(`#f-${k}`);
-      if (cb) cb.addEventListener('change', () => { disp()[k] = cb.checked; markDirty(); pushDesignPreview(); });
+      if (cb) cb.addEventListener('change', () => { disp()[k] = cb.checked; if (k === 'moladTime') showMoladChoice(); markDirty(); pushDesignPreview(); });
     }
+    qs('#f-moladShow')?.addEventListener('change', (e) => { disp().moladShow = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-moladMethod')?.addEventListener('change', (e) => { disp().moladMethod = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-kiddushLevana')?.addEventListener('change', (e) => { disp().kiddushLevana = e.target.value; markDirty(); pushDesignPreview(); });
     qs('#f-weather').addEventListener('change', (e) => { disp().weather = { ...(disp().weather || {}), enabled: e.target.checked }; markDirty(); pushDesignPreview(); });
@@ -4046,6 +4051,18 @@
       });
       box.appendChild(el('label', { class: 'sc-prop' }, 'התפילה הבאה', next));
       box.appendChild(el('div', { class: 'sc-hint' }, 'בשישי ובשבת התפילה הקרובה מודגשת עם "בעוד X דק׳", ומה שעבר מעומעם.'));
+    }
+
+    if (block.type === 'countdown') {
+      const big = el('select', {});
+      [['', 'הספירה לאחור'], ['time', 'שעת התפילה']].forEach(([v, l]) => big.appendChild(el('option', { value: v }, l)));
+      big.value = block.big === 'time' ? 'time' : '';
+      big.addEventListener('change', () => {
+        if (big.value) block.big = big.value; else delete block.big;
+        markDirty(); pushScreensPreview();
+      });
+      box.appendChild(el('label', { class: 'sc-prop' }, 'מה מוצג בגדול', big));
+      box.appendChild(el('div', { class: 'sc-hint' }, 'השני מופיע מתחתיו, קטן יותר.'));
     }
 
     if (block.type === 'clock') {

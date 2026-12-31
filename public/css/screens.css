@@ -379,7 +379,7 @@ body[data-screens] #display-root {
 .blk-countdown .cd-name { color: var(--accent); font-weight: 800; font-size: calc(var(--fs, 1) * clamp(1.4rem, 2.4vw, 3rem)); margin: 0.4vmin 0; }
 .blk-countdown .cd-time i { display: inline-block; min-width: 1ch; text-align: center; font-style: normal; }
 .blk-countdown .cd-time { white-space: nowrap; font-size: 1px; font-weight: 900; direction: ltr; font-variant-numeric: tabular-nums; line-height: 1; }
-.blk-countdown .cd-at { color: var(--text-dim); font-size: calc(var(--fs, 1) * clamp(0.95rem, 1.3vw, 1.5rem)); margin-top: 0.6vmin; direction: ltr; }
+.blk-countdown .cd-at { color: var(--text-dim); font-size: calc(var(--fs, 1) * clamp(0.95rem, 1.3vw, 1.5rem)); margin-top: 0.6vmin; direction: ltr; font-variant-numeric: tabular-nums; }
 
 /* אלמנטים של הפריסה הקלאסית שלא במסך הנוכחי — מוסתרים באמת
    (ה-CSS של .card/.display-header דורס את hidden של הדפדפן) */

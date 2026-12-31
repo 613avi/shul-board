@@ -72,6 +72,8 @@ window.SB_I18N = (() => {
     'display.countdown.next': 'Next Minyan',
     'display.countdown.none': 'No more minyanim today',
     'display.countdown.at': 'at {time}',
+    'display.countdown.left': 'in {left}',
+    'display.countdown.leftTomorrow': 'tomorrow, in {left}',
     'display.countdown.atTomorrow': 'tomorrow at {time}',
     'display.loading': 'Loading…',
     'display.weather.clear': 'Clear',

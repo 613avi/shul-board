@@ -416,7 +416,7 @@ Shabbos, Shacharis, Maariv, Motzei Shabbos, Kabbalas Shabbos, Parsha, Sukkos, Sh
 כשהערכים חוזרים להתאים.
 
 המולד (`js/molad.js`): בשורת "היום" מופיע המולד כפי שמכריזים, ובלוח השבת ובמייל לקהילה גם הוא וגם התרגום לשעון רגיל, לפי
-`display.moladMethod` (ריק: הגרימ״ט בשיטת עתים לבינה, מרצבך בשיטה הקלאסית), ועם `display.moladTrue` גם
+`display.moladMethod` (ריק: הגרימ״ט בשיטת עתים לבינה, מרצבך בשיטה הקלאסית), (`display.moladShow: 'clock'` – רק התרגום), ועם `display.moladTrue` גם
 המולד האמיתי. גם זמן קידוש לבנה נמדד לפי אותה שיטה. `node tools/molad-check.mjs` משווה ללוח המודפס של תשפ״ז.
 
 מקורות נתונים בצג: זמנים ולוח שנה מ-`@hebcal/core`, לימוד יומי מ-`@hebcal/learning`
